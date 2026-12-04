@@ -1,0 +1,15 @@
+{
+  "name": "Exhortation Biblique en 1 clic",
+  "short_name": "Exhortation",
+  "description": "Méditations, exhortations et enseignements bibliques, préparés selon votre inspiration.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#b23a1e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
