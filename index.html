@@ -80,6 +80,14 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ai ol{margin:0;padding-left:20px}
 .foot{border-top:1px solid var(--line);padding-block:20px calc(20px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;color:var(--mut)}
 .foot a{color:var(--red);font-weight:600;white-space:nowrap}
+.foot p{margin:8px 0}
+.don{max-width:420px;margin:0 auto 12px;text-align:center}
+.don summary{display:inline-block;list-style:none;cursor:pointer;min-height:48px;padding:12px 22px;border-radius:999px;background:var(--gold);color:#1c1714;font:700 16px "Source Sans 3",sans-serif}
+.don summary::-webkit-details-marker{display:none}
+.don[open]{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}
+.don .num{font:700 28px Literata,Georgia,serif;color:var(--ink);letter-spacing:.02em}
+.don .num span{font:600 14px "Source Sans 3",sans-serif;color:var(--mut);letter-spacing:0}
+.don button{min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--green);background:var(--green);color:#fff;font:700 15px "Source Sans 3",sans-serif;cursor:pointer}
 </style>
 </head>
 <body>
@@ -119,7 +127,15 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
   </article>
 </section>
 </main>
-<footer class="pad foot">Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a></footer>
+<footer class="pad foot">
+  <details class="don"><summary>Soutenir le concepteur</summary>
+    <p>Cette application vous aide ? Vous pouvez soutenir son concepteur par un don <strong>MTN Mobile Money</strong> :</p>
+    <p class="num">0196022542<br><span>Arnaud DAVO</span></p>
+    <button type="button" id="copyNum">Copier le numéro</button>
+    <p class="hint">Merci pour votre soutien. Que Dieu vous bénisse.</p>
+  </details>
+  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a></p>
+</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -313,6 +329,7 @@ Réponds uniquement en JSON : {"theme":"…","textes":"Livre ch.v-v ; Livre ch.v
   finally{$("suggest").textContent="Proposer";$("suggest").disabled=busy}
 };
 
+$("copyNum").onclick=async()=>{try{await navigator.clipboard.writeText("0196022542");$("copyNum").textContent="Numéro copié"}catch(e){$("copyNum").textContent="Notez : 0196022542"}setTimeout(()=>$("copyNum").textContent="Copier le numéro",2000)};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(result);$("copy").textContent="Copié"}catch(e){$("copy").textContent="Copie impossible"}setTimeout(()=>$("copy").textContent="Copier",1800)};
 
 function fileBase(){const h=parse(result).find(b=>b.t==="h1");return (h?h.x:"Message").replace(/\*/g,"").replace(/[\\/:*?"<>|]+/g,"").slice(0,80).trim()||"Message"}
