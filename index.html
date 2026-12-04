@@ -78,6 +78,10 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ai .btns button{min-height:48px;border-radius:10px;border:0;background:var(--green);color:#fff;font:700 16px "Source Sans 3",sans-serif;cursor:pointer}
 .ai textarea{min-height:140px}
 .ai ol{margin:0;padding-left:20px}
+.help{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px}
+.help summary{cursor:pointer;font-weight:700;font-size:15px;color:var(--green);min-height:28px}
+.help ol{margin:10px 0 4px;padding-left:22px;display:grid;gap:6px;font-size:15px}
+.help li strong{color:var(--ink)}
 .foot{border-top:1px solid var(--line);padding-block:20px calc(20px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;color:var(--mut)}
 .foot a{color:var(--red);font-weight:600;white-space:nowrap}
 .foot p{margin:8px 0}
@@ -96,6 +100,15 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 
 <main class="pad">
 <form class="set" id="form">
+  <details class="help"><summary>Comment ça marche ?</summary><ol>
+<li><strong>Installer l'app</strong> : ouvrez arnores.github.io/exhortation-biblique dans Chrome, menu ⋮, puis « Ajouter à l'écran d'accueil ».</li>
+<li><strong>Régler</strong> le format, la durée, le public, le modèle de prédication et la version de la Bible.</li>
+<li><strong>Thème ou textes</strong> : indiquez un thème ou 1 à 3 textes bibliques. Laissez vide ce que vous ne savez pas : l'IA le choisira.</li>
+<li><strong>Inspiration</strong> (obligatoire) : décrivez ce que le Seigneur a mis sur votre cœur et les points à faire ressortir.</li>
+<li><strong>Préparer le message</strong>, puis appuyez sur « Ouvrir Claude », « Ouvrir ChatGPT » ou « Ouvrir Gemini ». La demande est copiée : collez-la si besoin et envoyez.</li>
+<li><strong>Mettre en page</strong> : copiez la réponse de l'IA, collez-la dans l'app, puis « Mettre en page le message ».</li>
+<li><strong>Télécharger</strong> en Word ou en PDF, ou copier le texte pour le partager.</li>
+</ol></details>
   <details class="key" id="keybox"><summary>Clé API Claude (facultatif) <span id="keyState"></span></summary>
     <p class="hint" style="margin:0 0 8px">Sans clé, l'app prépare la demande complète et l'ouvre dans Claude, ChatGPT ou Gemini sur votre téléphone : c'est gratuit avec votre compte.</p>
     <div class="f"><label for="apikey">Votre clé (elle reste sur ce téléphone)</label><input type="text" id="apikey" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."><span class="hint">Créez une clé sur <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> (rubrique API Keys) et collez-la ici. Comptez environ 0,10 à 0,40 $ par message.</span><button type="button" class="ghost" id="keysave">Enregistrer la clé</button></div>
