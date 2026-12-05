@@ -146,12 +146,15 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 const $=id=>document.getElementById(id);
 const FORMATS={med:{l:"Méditation",durs:[5,10,15,30,45]},exh:{l:"Exhortation",durs:[15,30,45]},ens:{l:"Enseignement",durs:[15,30,45,60]}};
 const DURS=[5,10,15,30,45,60];
+const LEN={5:["1 page",300,400],10:["1 page",400,500],15:["1 à 2 pages",600,800],30:["2 à 3 pages",900,1200],45:["3 pages",1200,1500],60:["4 pages au plus",1500,1800]};
+const nf=n=>n.toLocaleString("fr-FR");
+const pagesOf=w=>{const p=w/450;return p<=1.15?"1 page":"environ "+String(Math.round(p*2)/2).replace(".",",")+" pages"};
 const PUBLICS={"Église entière":"« nous », langage accessible à tous les âges ; exemples de vie de famille, de quartier et d'église ; applications communautaires.","Adultes":"« vous », réfléchi et approfondi ; exemples de travail, foyer, finances, épreuves.","Femmes":"« vous », chaleureux et encourageant ; femmes de la Bible (Ruth, Anne, Marie…) ; identité en Christ, foyer, service.","Hommes":"« vous », direct et responsabilisant ; hommes de la Bible (Joseph, Néhémie…) ; intégrité, responsabilité, conduite du foyer.","Jeunes (18-30 ans)":"« vous » ou « tu », dynamique ; études, premier emploi, relations, réseaux sociaux ; choix de vie, vocation.","Jeunes filles":"« tu », bienveillant et valorisant ; Esther, Marie ; amitiés, image de soi ; estime de soi en Dieu, projets d'avenir.","Jeunes garçons":"« tu », simple et motivant ; David, Joseph, Daniel ; sport, école, amis ; courage, honnêteté, respect.","Adolescents (12-17 ans)":"« tu », phrases courtes et concrètes ; école, téléphone, pression des amis ; identité, choix quotidiens ; termine par des questions de discussion.","Cérémonie funèbre":"ton de consolation, sobre et plein d'espérance ; s'adresse à la famille endeuillée et à l'assemblée ; espérance de la résurrection (1 Th 4.13-18, Jn 11.25) ; pas de jugement sur le défunt ; appel doux à se préparer à la rencontre avec Dieu.","Présentation d'enfant":"ton joyeux et solennel ; s'adresse aux parents, à la famille et à l'église ; l'enfant don de Dieu (Ps 127.3), présentation de Jésus au temple (Lc 2.22-40), Anne et Samuel ; responsabilité des parents et de l'église ; bénédiction sur l'enfant.","Cérémonie de Mariage":"ton joyeux, chaleureux et sérieux ; s'adresse aux mariés puis aux familles et invités ; mariage institué par Dieu (Gn 2.24, Ep 5.21-33, 1 Co 13) ; amour, fidélité, alliance, foyer bâti sur Christ ; conseils pratiques aux époux ; bénédiction finale.","Baptême d'eau":"ton joyeux et solennel ; s'adresse aux baptisés et à l'assemblée ; sens du baptême : mort au péché et vie nouvelle (Rm 6.3-11), obéissance au Christ (Mt 28.19), témoignage public ; engagement à persévérer ; appel à ceux qui ne sont pas encore baptisés."};
 const MODELS={
 "1 – Classique":"Titre accrocheur, texte de base, contexte (historique, spirituel, culturel) et mots clés. Au plus 3 parties ; chacune : explication simple mais profonde, un exemple biblique avec référence, un exemple du quotidien avec une touche d'humour ou une comparaison africaine bienveillante, une application concrète. Style clair, dynamique, captivant.",
 "2 – Anecdote":"Ouvre par une anecdote de vie captivante, présente les textes (un de l'AT, un ou deux du NT) dans leur contexte et montre leurs liens. Au plus 3 parties ; chacune : explication, exemple biblique avec référence, exemple du quotidien avec humour, application.",
-"3 – Bénin pentecôtiste":"Définis les mots clés ; ouvre par une anecdote tirée des réalités culturelles béninoises ; transition puis annonce de 3 axes progressifs. Chaque axe : explication biblique, deux exemples bibliques avec références, exemple du quotidien avec humour, application. Style pentecôtiste, spirituel et profond mais accessible, images de la culture béninoise.",
-"4 – Pédagogique (style du Rév. Pierre Arayé)":"Définis les mots clés, présente le contexte (historique, spirituel, personnages) et la situation du texte, transition. L'introduction se termine OBLIGATOIREMENT par l'annonce claire du plan de développement (au plus 3 axes, numérotés). Chaque axe : explication biblique, nombreux versets d'appui, une analogie introduite par « Par analogie… », application. La conclusion rappelle TOUJOURS, un par un, les points développés, puis donne une rubrique « L'essentiel à retenir » (2 ou 3 phrases), puis reformule le thème et exhorte. Style structuré, pédagogique, bibliquement très riche, pastoral.",
+"3 – Bénin pentecôtiste":"Définis les mots clés ; ouvre par une anecdote tirée des réalités culturelles béninoises ; transition puis annonce du plan en une phrase, sans énumérer les axes. Au plus 3 axes progressifs ; chaque axe : explication biblique, un exemple biblique avec référence, exemple du quotidien avec humour, application. Style pentecôtiste, spirituel et profond mais accessible, images de la culture béninoise.",
+"4 – Pédagogique (style du Rév. Pierre Arayé)":"Définis les mots clés, présente le contexte (historique, spirituel, personnages) et la situation du texte, transition. L'introduction se termine OBLIGATOIREMENT par l'annonce du plan en une phrase qui en donne la direction, sans énumérer les axes (au plus 3 axes). Chaque axe : explication biblique, quelques versets d'appui bien choisis, une analogie introduite par « Par analogie… », application. La conclusion rappelle TOUJOURS, un par un, les points développés, puis donne une rubrique « L'essentiel à retenir » (2 ou 3 phrases), puis reformule le thème et exhorte. Style structuré, pédagogique, bibliquement riche, pastoral, concis.",
 "5 – Le réveil (inspiré de Marcello Tunasi)":"Ouvre par une déclaration forte et interpelle l'assemblée. 3 vérités martelées, chacune reprise comme un refrain court. Ton enflammé et prophétique, appel à la sainteté et au réveil, interpellations (« Amen ? », « Dis à ton voisin… »), témoignage, fin par une prière intense et un appel à l'engagement.",
 "6 – Les principes (inspiré du Dr Mamadou Karambiri)":"Ouvre par une définition précise du sujet. Au plus 3 principes spirituels énoncés comme des lois, chacun démontré par plusieurs versets et illustré par la vie africaine. Ton posé et méthodique, appel à la maturité et à la discipline spirituelle.",
 "7 – Le prince des prédicateurs (inspiré de Spurgeon)":"Ouvre par une image forte tirée du texte. 3 points médités presque mot à mot, tous menés vers la croix. Très imagé, centré sur le Christ, appel au cœur.",
@@ -169,7 +172,7 @@ function renderSeg(){
   const ok=FORMATS[S.fmt].durs;
   if(ok.length&&!ok.includes(S.dur))S.dur=ok[ok.length-1]>=30?30:ok[0];
   $("dur").innerHTML=DURS.map(d=>`<button type="button" data-d="${d}" aria-pressed="${ok.length&&S.dur===d}" ${ok.includes(d)?"":"disabled"}>${d===60?"1 h":d+" min"}</button>`).join("");
-  $("durHint").textContent="Environ "+(S.dur*120).toLocaleString("fr-FR")+" mots, au plus 3 parties.";
+  $("durHint").textContent=`${LEN[S.dur][0]} (${nf(LEN[S.dur][1])} à ${nf(LEN[S.dur][2])} mots), au plus 3 parties.`;
   $("modHint").textContent=S.fmt==="med"?"La méditation suit toujours le plan OIA ; le modèle donne seulement le ton.":"";
   const v=VERSIONS[$("ver").value];
   $("verHint").textContent=v==="free"?"Libre de droits : versets cités en entier.":v==="prot"?"Version protégée : références et courtes citations seulement.":"Versets en "+$("ver").value+" : le message reste rédigé en français.";
@@ -221,13 +224,13 @@ function versionRule(){
 }
 function buildPrompt(){
   const f=S.fmt,pub=$("pub").value,mod=$("mod").value,theme=$("theme").value.trim(),texts=$("texts").value.trim();
-  const len=`environ ${(S.dur*120).toLocaleString("fr-FR")} mots (pour ${S.dur===60?"1 heure":S.dur+" minutes"} de ${f==="med"?"méditation":"prédication"})`;
+  const L=LEN[S.dur],len=`${nf(L[1])} à ${nf(L[2])} mots, soit ${L[0]} (pour ${S.dur===60?"1 heure":S.dur+" minutes"} de ${f==="med"?"méditation":"prédication"}). NE DÉPASSE JAMAIS ${nf(L[2])} mots, sections finales comprises`;
   const plan=f==="ens"
-    ?"Enseignement structuré : titre, thème et textes de base ; introduction avec annonce du plan ; AU PLUS 3 parties (titre, explication du texte, versets d'appui, illustration, application) ; synthèse ; 2 ou 3 actions concrètes ; questions pour approfondir ; prière."
+    ?"Enseignement structuré : titre, thème et textes de base ; introduction ; AU PLUS 3 parties (titre, explication du texte, un ou deux versets d'appui, une illustration courte, application) ; synthèse brève ; 2 ou 3 actions concrètes."
     :f==="exh"
-    ?"Exhortation selon le plan OIA en 3 parties exactement : titre, texte principal et accroche ; ## Observation (contexte et ce que dit le texte) ; ## Interprétation (message central, un ou deux versets complémentaires) ; ## Application (ce que Dieu demande ou promet, ce que l'auditoire peut faire cette semaine) ; appel final ; prière."
+    ?"Exhortation selon le plan OIA en 3 parties exactement : titre, texte principal et accroche ; ## Observation (contexte et ce que dit le texte) ; ## Interprétation (message central, un ou deux versets complémentaires) ; ## Application (ce que Dieu demande ou promet, ce que l'auditoire peut faire cette semaine) ; "
     :"Méditation selon le plan OIA : titre ; verset du jour ; ## Observation ; ## Interprétation ; ## Application (avec une question personnelle) ; courte prière de 2 à 4 phrases.";
-  const extra=f==="med"?"":"\nTermine par : ## Applications générales (foi, relations communautaires, prière, consécration), ## Appel final (exhortation forte), ## Temps de prière (une quinzaine de requêtes, chacune appuyée sur une promesse ou une référence biblique précise).";
+  const extra=f==="med"?"":"\nTermine par : ## Appel final (3 à 5 phrases fortes), puis ## Temps de prière (une quinzaine de requêtes, une ligne chacune, appuyée sur une promesse ou une référence biblique précise).";
   return `Tu es un prédicateur évangélique expérimenté, francophone, au service d'églises d'Afrique de l'Ouest. Rédige un message biblique en français.
 
 INSPIRATION DE L'ORATEUR (consigne prioritaire, le message doit la refléter avant tout) :
@@ -236,6 +239,8 @@ ${$("insp").value.trim()}
 FORMAT : ${FORMATS[f].l}. Longueur : ${len}.
 PLAN : ${plan}${extra}
 RÈGLE ABSOLUE : jamais plus de trois parties principales. Une durée plus longue approfondit chaque partie, elle n'en ajoute pas.
+CONCISION : le message est une trame que l'orateur développera de vive voix. Va droit à l'essentiel du message à transmettre. Supprime tout le superflu : répétitions, digressions, longs rappels de contexte, définitions ou exemples qui n'éclairent pas directement le message. Un seul exemple ou une seule illustration par partie, au plus. Respecte strictement la longueur demandée.
+INTRODUCTION : courte ; elle annonce le plan en une phrase qui en donne la direction, SANS énumérer ni numéroter les parties.
 MODÈLE DE PRÉDICATION (${mod}) : ${MODELS[mod]}
 ${f==="med"?"Pour la méditation, garde le plan OIA ci-dessus ; le modèle ne donne que le ton.":""}
 PUBLIC : ${pub} — ${PUBLICS[pub]}
@@ -286,7 +291,7 @@ $("form").onsubmit=async e=>{
     const r=await sample(buildPrompt(),{signal:ctl.signal,onText:({text})=>{result=text;render(text);$("st").textContent="Rédaction… "+words(text).toLocaleString("fr-FR")+" mots"}});
     result=r.text;render(result);
     const w=words(result);
-    $("st").textContent=`${w.toLocaleString("fr-FR")} mots · environ ${Math.max(1,Math.round(w/120))} min de prédication`+(r.truncated?" · texte coupé : relancez avec une durée plus courte":"");
+    $("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)}`+(r.truncated?" · texte coupé : relancez avec une durée plus courte":"");
   }catch(err){
     result=err.text||"";if(result)render(result);
     $("st").textContent=errCopy(err.code);
@@ -311,7 +316,7 @@ function showAI(){
     b.textContent=name+" : demande copiée";
     window.open(href,"_blank","noopener");
   });
-  $("usePaste").onclick=()=>{const t=$("pasteBox").value.trim();if(!t)return;result=t;render(t);const w=words(t);$("st").textContent=`${w.toLocaleString("fr-FR")} mots · environ ${Math.max(1,Math.round(w/120))} min de prédication`;["copy","docx","pdf"].forEach(k=>$(k).disabled=false)};
+  $("usePaste").onclick=()=>{const t=$("pasteBox").value.trim();if(!t)return;result=t;render(t);const w=words(t);$("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)}`;["copy","docx","pdf"].forEach(k=>$(k).disabled=false)};
 }
 
 
