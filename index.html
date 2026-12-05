@@ -144,9 +144,9 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <script>
 {
 const $=id=>document.getElementById(id);
-const FORMATS={med:{l:"Méditation",durs:[]},exh:{l:"Exhortation",durs:[15,30,45]},ens:{l:"Enseignement",durs:[15,30,45,60]}};
-const DURS=[15,30,45,60];
-const PUBLICS={"Église entière":"« nous », langage accessible à tous les âges ; exemples de vie de famille, de quartier et d'église ; applications communautaires.","Adultes":"« vous », réfléchi et approfondi ; exemples de travail, foyer, finances, épreuves.","Femmes":"« vous », chaleureux et encourageant ; femmes de la Bible (Ruth, Anne, Marie…) ; identité en Christ, foyer, service.","Hommes":"« vous », direct et responsabilisant ; hommes de la Bible (Joseph, Néhémie…) ; intégrité, responsabilité, conduite du foyer.","Jeunes (18-30 ans)":"« vous » ou « tu », dynamique ; études, premier emploi, relations, réseaux sociaux ; choix de vie, vocation.","Jeunes filles":"« tu », bienveillant et valorisant ; Esther, Marie ; amitiés, image de soi ; estime de soi en Dieu, projets d'avenir.","Jeunes garçons":"« tu », simple et motivant ; David, Joseph, Daniel ; sport, école, amis ; courage, honnêteté, respect.","Adolescents (12-17 ans)":"« tu », phrases courtes et concrètes ; école, téléphone, pression des amis ; identité, choix quotidiens ; termine par des questions de discussion."};
+const FORMATS={med:{l:"Méditation",durs:[5,10,15,30,45]},exh:{l:"Exhortation",durs:[15,30,45]},ens:{l:"Enseignement",durs:[15,30,45,60]}};
+const DURS=[5,10,15,30,45,60];
+const PUBLICS={"Église entière":"« nous », langage accessible à tous les âges ; exemples de vie de famille, de quartier et d'église ; applications communautaires.","Adultes":"« vous », réfléchi et approfondi ; exemples de travail, foyer, finances, épreuves.","Femmes":"« vous », chaleureux et encourageant ; femmes de la Bible (Ruth, Anne, Marie…) ; identité en Christ, foyer, service.","Hommes":"« vous », direct et responsabilisant ; hommes de la Bible (Joseph, Néhémie…) ; intégrité, responsabilité, conduite du foyer.","Jeunes (18-30 ans)":"« vous » ou « tu », dynamique ; études, premier emploi, relations, réseaux sociaux ; choix de vie, vocation.","Jeunes filles":"« tu », bienveillant et valorisant ; Esther, Marie ; amitiés, image de soi ; estime de soi en Dieu, projets d'avenir.","Jeunes garçons":"« tu », simple et motivant ; David, Joseph, Daniel ; sport, école, amis ; courage, honnêteté, respect.","Adolescents (12-17 ans)":"« tu », phrases courtes et concrètes ; école, téléphone, pression des amis ; identité, choix quotidiens ; termine par des questions de discussion.","Cérémonie funèbre":"ton de consolation, sobre et plein d'espérance ; s'adresse à la famille endeuillée et à l'assemblée ; espérance de la résurrection (1 Th 4.13-18, Jn 11.25) ; pas de jugement sur le défunt ; appel doux à se préparer à la rencontre avec Dieu.","Présentation d'enfant":"ton joyeux et solennel ; s'adresse aux parents, à la famille et à l'église ; l'enfant don de Dieu (Ps 127.3), présentation de Jésus au temple (Lc 2.22-40), Anne et Samuel ; responsabilité des parents et de l'église ; bénédiction sur l'enfant.","Cérémonie de Mariage":"ton joyeux, chaleureux et sérieux ; s'adresse aux mariés puis aux familles et invités ; mariage institué par Dieu (Gn 2.24, Ep 5.21-33, 1 Co 13) ; amour, fidélité, alliance, foyer bâti sur Christ ; conseils pratiques aux époux ; bénédiction finale.","Baptême d'eau":"ton joyeux et solennel ; s'adresse aux baptisés et à l'assemblée ; sens du baptême : mort au péché et vie nouvelle (Rm 6.3-11), obéissance au Christ (Mt 28.19), témoignage public ; engagement à persévérer ; appel à ceux qui ne sont pas encore baptisés."};
 const MODELS={
 "1 – Classique":"Titre accrocheur, texte de base, contexte (historique, spirituel, culturel) et mots clés. Au plus 3 parties ; chacune : explication simple mais profonde, un exemple biblique avec référence, un exemple du quotidien avec une touche d'humour ou une comparaison africaine bienveillante, une application concrète. Style clair, dynamique, captivant.",
 "2 – Anecdote":"Ouvre par une anecdote de vie captivante, présente les textes (un de l'AT, un ou deux du NT) dans leur contexte et montre leurs liens. Au plus 3 parties ; chacune : explication, exemple biblique avec référence, exemple du quotidien avec humour, application.",
@@ -169,7 +169,7 @@ function renderSeg(){
   const ok=FORMATS[S.fmt].durs;
   if(ok.length&&!ok.includes(S.dur))S.dur=ok[ok.length-1]>=30?30:ok[0];
   $("dur").innerHTML=DURS.map(d=>`<button type="button" data-d="${d}" aria-pressed="${ok.length&&S.dur===d}" ${ok.includes(d)?"":"disabled"}>${d===60?"1 h":d+" min"}</button>`).join("");
-  $("durHint").textContent=S.fmt==="med"?"La méditation a une longueur fixe (2 à 3 minutes de lecture).":"Environ "+(S.dur*120).toLocaleString("fr-FR")+" mots, au plus 3 parties.";
+  $("durHint").textContent="Environ "+(S.dur*120).toLocaleString("fr-FR")+" mots, au plus 3 parties.";
   $("modHint").textContent=S.fmt==="med"?"La méditation suit toujours le plan OIA ; le modèle donne seulement le ton.":"";
   const v=VERSIONS[$("ver").value];
   $("verHint").textContent=v==="free"?"Libre de droits : versets cités en entier.":v==="prot"?"Version protégée : références et courtes citations seulement.":"Versets en "+$("ver").value+" : le message reste rédigé en français.";
@@ -221,7 +221,7 @@ function versionRule(){
 }
 function buildPrompt(){
   const f=S.fmt,pub=$("pub").value,mod=$("mod").value,theme=$("theme").value.trim(),texts=$("texts").value.trim();
-  const len=f==="med"?"300 à 450 mots":`environ ${(S.dur*120).toLocaleString("fr-FR")} mots (pour ${S.dur===60?"1 heure":S.dur+" minutes"} de prédication)`;
+  const len=`environ ${(S.dur*120).toLocaleString("fr-FR")} mots (pour ${S.dur===60?"1 heure":S.dur+" minutes"} de ${f==="med"?"méditation":"prédication"})`;
   const plan=f==="ens"
     ?"Enseignement structuré : titre, thème et textes de base ; introduction avec annonce du plan ; AU PLUS 3 parties (titre, explication du texte, versets d'appui, illustration, application) ; synthèse ; 2 ou 3 actions concrètes ; questions pour approfondir ; prière."
     :f==="exh"
@@ -268,7 +268,7 @@ function parse(md){
   }
   return out;
 }
-function meta(){return `${FORMATS[S.fmt].l}${S.fmt==="med"?"":" · "+(S.dur===60?"1 h":S.dur+" min")} · ${$("pub").value} · ${$("ver").value}`}
+function meta(){return `${FORMATS[S.fmt].l} · ${S.dur===60?"1 h":S.dur+" min"} · ${$("pub").value} · ${$("ver").value}`}
 function render(md){
   $("page").innerHTML=parse(md).map((b,i)=>b.t==="li"?`<ul>${b.items.map(x=>`<li>${inl(x)}</li>`).join("")}</ul>`:b.t==="q"?`<blockquote>${inl(b.x)}</blockquote>`:b.t==="p"?`<p>${inl(b.x)}</p>`:`<${b.t}>${inl(b.x)}</${b.t}>`+(b.t==="h1"?`<div class="meta">${esc(meta())}</div>`:"")).join("");
 }
