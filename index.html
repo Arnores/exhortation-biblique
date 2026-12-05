@@ -103,7 +103,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <li><strong>Mettre en page</strong> : copiez la réponse de l'IA, collez-la dans l'app, puis « Mettre en page le message ».</li>
 <li><strong>Télécharger</strong> en Word ou en PDF, ou copier le texte pour le partager.</li>
 </ol></details>
-  <details class="key" id="keybox"><summary>Clé API Claude (facultatif) <span id="keyState"></span></summary>
+  <details class="key" id="keybox" hidden><summary>Clé API Claude (facultatif) <span id="keyState"></span></summary>
     <p class="hint" style="margin:0 0 8px">Sans clé, l'app prépare la demande complète et l'ouvre dans Claude, ChatGPT ou Gemini sur votre téléphone : c'est gratuit avec votre compte.</p>
     <div class="f"><label for="apikey">Votre clé (elle reste sur ce téléphone)</label><input type="text" id="apikey" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."><span class="hint">Créez une clé sur <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> (rubrique API Keys) et collez-la ici. Comptez environ 0,10 à 0,40 $ par message.</span><button type="button" class="ghost" id="keysave">Enregistrer la clé</button></div>
   </details>
@@ -317,7 +317,7 @@ function showAI(){
 
 $("suggest").onclick=async()=>{
   const theme=$("theme").value.trim(),texts=$("texts").value.trim();
-  if(!getKey()){$("st").textContent="« Proposer » demande une clé API. Sans clé, laissez le thème ou les textes vides : l'IA les choisira.";return}
+  if(!getKey()){$("st").textContent="« Proposer » n'est pas disponible pour l'instant. Laissez le thème ou les textes vides : l'IA les choisira.";return}
   $("suggest").disabled=true;$("suggest").textContent="…";
   try{
     const r=await sample.json(`Tu aides un prédicateur évangélique francophone. Public : ${$("pub").value}. Format : ${FORMATS[S.fmt].l}.
@@ -340,7 +340,7 @@ async function offer(name,data,btn){
   catch(e){btn.textContent=e.code==="declined"?old:"Échec"}
   setTimeout(()=>btn.textContent=old,1800);
 }
-const xe=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const xe=s=>s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function runs(s,base){
   return s.split(/(\*\*.+?\*\*)/g).filter(Boolean).map(p=>{const b=p.startsWith("**")&&p.endsWith("**");const t=b?p.slice(2,-2):p.replace(/\*/g,"");return `<w:r><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/>${base}${b?"<w:b/>":""}</w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`}).join("");
 }
@@ -356,11 +356,19 @@ $("docx").onclick=async()=>{
     else if(b.t==="li")b.items.forEach(x=>body+=P(runs("• "+x,'<w:sz w:val="24"/>'),'<w:ind w:left="425" w:hanging="283"/>'));
     else body+=P(runs(b.x,'<w:sz w:val="24"/>'));
   }
+  const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',now=new Date().toISOString().replace(/\.\d+Z$/,"Z");
   const z=new JSZip();
-  z.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
-  z.file("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-  z.file("word/document.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`);
-  const blob=await z.generateAsync({type:"blob"});
+  z.file("[Content_Types].xml",X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>');
+  z.file("_rels/.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>');
+  z.file("word/_rels/document.xml.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/></Relationships>');
+  z.file("word/styles.xml",X+`<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:eastAsia="Georgia" w:cs="Georgia"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`);
+  z.file("word/settings.xml",X+`<w:settings ${W}><w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
+  z.file("word/fontTable.xml",X+`<w:fonts ${W}><w:font w:name="Georgia"><w:family w:val="roman"/></w:font></w:fonts>`);
+  z.file("docProps/core.xml",X+`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(fileBase())}</dc:title><dc:creator>Exhortation Biblique en 1 clic</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
+  z.file("docProps/app.xml",X+'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office Word</Application></Properties>');
+  z.file("word/document.xml",X+`<w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  Object.keys(z.files).forEach(k=>{if(z.files[k].dir)delete z.files[k]});
+  const blob=await z.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
   offer(fileBase()+".docx",blob,$("docx"));
 };
 $("pdf").onclick=()=>{
