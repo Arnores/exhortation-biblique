@@ -90,6 +90,9 @@ jobs:
           CHARIOW_API_KEY: ${{ secrets.CHARIOW_API_KEY }}
           TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
         run: |
+          set -o pipefail
+          # Cloudflare limite un secret à 5 ko : une valeur trop longue est remplacée par son empreinte SHA-256 (toujours la même).
+          if [ ${#TOKEN_SECRET} -gt 200 ]; then TOKEN_SECRET=$(printf '%s' "$TOKEN_SECRET" | sha256sum | cut -d' ' -f1); fi
           export CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_OK"
           export CLOUDFLARE_API_TOKEN=$(echo "$CLOUDFLARE_API_TOKEN" | tr -d "[:space:]")
           printf '{"CHARIOW_API_KEY":%s,"TOKEN_SECRET":%s}' "$(jq -Rn --arg v "$CHARIOW_API_KEY" '$v')" "$(jq -Rn --arg v "$TOKEN_SECRET" '$v')" > /tmp/secrets.json
