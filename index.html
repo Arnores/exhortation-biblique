@@ -111,12 +111,12 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <li><strong>Régler</strong> le format, la durée, le public, le modèle de prédication et la version de la Bible.</li>
 <li><strong>Thème ou textes</strong> : indiquez un thème ou 1 à 3 textes bibliques. Laissez vide ce que vous ne savez pas : l'IA le choisira.</li>
 <li><strong>Inspiration</strong> (obligatoire) : décrivez ce que le Seigneur a mis sur votre cœur et les points à faire ressortir.</li>
-<li><strong>Préparer le message</strong>, puis appuyez sur « Ouvrir Claude », « Ouvrir ChatGPT » ou « Ouvrir Gemini ». La demande est copiée : collez-la si besoin et envoyez.</li>
+<li><strong>Préparer le message</strong>, puis appuyez sur « Ouvrir Claude », « Ouvrir ChatGPT », « Ouvrir Gemini » ou « Ouvrir DeepSeek ». La demande est copiée : collez-la si besoin et envoyez.</li>
 <li><strong>Mettre en page</strong> : copiez la réponse de l'IA, collez-la dans l'app, puis « Mettre en page le message ».</li>
 <li><strong>Télécharger</strong> en Word ou en PDF, ou copier le texte pour le partager.</li>
 </ol></details>
   <details class="key" id="keybox" hidden><summary>Clé API Claude (facultatif) <span id="keyState"></span></summary>
-    <p class="hint" style="margin:0 0 8px">Sans clé, l'app prépare la demande complète et l'ouvre dans Claude, ChatGPT ou Gemini sur votre téléphone : c'est gratuit avec votre compte.</p>
+    <p class="hint" style="margin:0 0 8px">Sans clé, l'app prépare la demande complète et l'ouvre dans Claude, ChatGPT, Gemini ou DeepSeek sur votre téléphone : c'est gratuit avec votre compte.</p>
     <div class="f"><label for="apikey">Votre clé (elle reste sur ce téléphone)</label><input type="text" id="apikey" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."><span class="hint">Créez une clé sur <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> (rubrique API Keys) et collez-la ici. Comptez environ 0,10 à 0,40 $ par message.</span><button type="button" class="ghost" id="keysave">Enregistrer la clé</button></div>
   </details>
   <div class="f"><span class="lab">Format</span><div class="seg" id="fmt"></div></div>
@@ -332,7 +332,7 @@ $("form").onsubmit=async e=>{
   }finally{setBusy(false)}
 };
 $("stop").onclick=()=>ctl?.abort();
-const AIS=[["Claude","https://claude.ai/new?q="],["ChatGPT","https://chatgpt.com/?q="],["Gemini","https://gemini.google.com/app"]];
+const AIS=[["Claude","https://claude.ai/new?q="],["ChatGPT","https://chatgpt.com/?q="],["Gemini","https://gemini.google.com/app"],["DeepSeek","https://chat.deepseek.com/"]];
 function showAI(prompt){
   $("st").textContent="Demande prête : envoyez-la à l'IA de votre choix";
   $("page").innerHTML=`<div class="ai"><h2>Votre demande est prête</h2>
