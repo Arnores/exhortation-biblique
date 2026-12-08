@@ -1,0 +1,18 @@
+# Serveur d'accès (essai gratuit + codes Chariow). Déployé tout seul par GitHub Actions
+# (.github/workflows/serveur.yml) : l'identifiant de l'espace KV est complété au déploiement.
+name = "exhortation-biblique"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# Compte Cloudflare d'Arnaud (identifiant public, visible dans les liens du tableau de bord)
+account_id = "e93048bbeb2b8d0e3bd4b34b524427f4"
+
+[vars]
+ALLOWED_ORIGINS = "https://arnores.github.io"
+TRIAL_DAYS = "30"
+# Durée de chaque produit Chariow (jours), utilisée si la licence n'a pas de date d'expiration.
+PLAN_DAYS = '{"prd_4gh878xw":31,"prd_l6ufo6kl":366}'
+
+[[kv_namespaces]]
+binding = "USERS"
+id = "KV_ID_A_REMPLIR"

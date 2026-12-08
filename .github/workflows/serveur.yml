@@ -1,0 +1,120 @@
+# Déploie le serveur d'accès (essai gratuit + codes Chariow) sur Cloudflare Workers.
+# Secrets à créer une fois (Settings > Secrets and variables > Actions) :
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CHARIOW_API_KEY, TOKEN_SECRET
+name: Serveur d'accès
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["serveur/**", ".github/workflows/serveur.yml"]
+  pull_request:
+    paths: ["serveur/**", ".github/workflows/serveur.yml"]
+  workflow_dispatch:
+
+jobs:
+  serveur:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: serveur
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Tests
+        run: node test/test.mjs
+
+      - name: Vérifier les secrets
+        id: secrets
+        if: github.event_name != 'pull_request'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHARIOW: ${{ secrets.CHARIOW_API_KEY }}
+          TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
+        run: |
+          missing=""
+          [ -n "$CF_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CF_ACCOUNT" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$CHARIOW" ] || missing="$missing CHARIOW_API_KEY"
+          [ -n "$TOKEN_SECRET" ] || missing="$missing TOKEN_SECRET"
+          echo "Longueurs : jeton Cloudflare ${#CF_TOKEN}, Account ID ${#CF_ACCOUNT}, clé Chariow ${#CHARIOW}, TOKEN_SECRET ${#TOKEN_SECRET} caractères"
+          if [ -n "$missing" ]; then
+            echo "::warning::Serveur non déployé : secrets manquants :$missing"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compte Cloudflare
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          tok=$(printf '%s' "$CF_TOKEN" | tr -d '[:space:]')
+          cf() { curl -sS -H "Authorization: Bearer $tok" "https://api.cloudflare.com/client/v4$1"; }
+          errs() { jq -c '{success, errors: [.errors[]? | {code, message}]}'; }
+          acc=$(printf '%s' "$CF_ACCOUNT" | tr -d '[:space:]')
+          echo "Compte :"; cf "/accounts/$acc" | errs
+          if [ "$(cf "/accounts/$acc" | jq -r '.success')" != "true" ]; then
+            acc=$(grep -oE '^account_id = "[0-9a-f]{32}"' wrangler.toml | grep -oE '[0-9a-f]{32}')
+          fi
+          if [ "$(cf "/accounts/$acc" | jq -r '.success')" != "true" ]; then
+            other=$(cf "/accounts?per_page=5" | jq -r '.result[0].id // empty')
+            if [ -n "$other" ]; then acc="$other"; echo "::warning::CLOUDFLARE_ACCOUNT_ID ne correspond pas au jeton : le compte du jeton est utilisé"; fi
+          fi
+          echo "::add-mask::$acc"
+          echo "CF_ACCOUNT_OK=$acc" >> "$GITHUB_ENV"
+
+      - name: Espace de stockage (KV)
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          CF_TOKEN=$(echo "$CF_TOKEN" | tr -d '[:space:]')
+          api="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_OK/storage/kv/namespaces"
+          list=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" "$api?per_page=100")
+          echo "$list" | jq -c '{success, errors: [.errors[]? | {code, message}]}'
+          id=$(echo "$list" | jq -r '.result[]? | select(.title=="exhortation-users") | .id' | head -1)
+          if [ -z "$id" ]; then
+            id=$(curl -sS -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"title":"exhortation-users"}' "$api" | jq -r '.result.id')
+          fi
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::Impossible de créer l'espace KV"; exit 1; }
+          sed -i "s/KV_ID_A_REMPLIR/$id/" wrangler.toml
+
+      - name: Déployer
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CHARIOW_API_KEY: ${{ secrets.CHARIOW_API_KEY }}
+          TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
+        run: |
+          set -o pipefail
+          # Cloudflare limite un secret à 5 ko : une valeur trop longue est remplacée par son empreinte SHA-256 (toujours la même).
+          if [ ${#TOKEN_SECRET} -gt 200 ]; then TOKEN_SECRET=$(printf '%s' "$TOKEN_SECRET" | sha256sum | cut -d' ' -f1); fi
+          export CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_OK"
+          export CLOUDFLARE_API_TOKEN=$(echo "$CLOUDFLARE_API_TOKEN" | tr -d "[:space:]")
+          printf '{"CHARIOW_API_KEY":%s,"TOKEN_SECRET":%s}' "$(jq -Rn --arg v "$CHARIOW_API_KEY" '$v')" "$(jq -Rn --arg v "$TOKEN_SECRET" '$v')" > /tmp/secrets.json
+          npx -y wrangler@4 deploy --secrets-file /tmp/secrets.json 2>&1 | tee /tmp/deploy.log
+          rm -f /tmp/secrets.json
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          echo "::notice title=Adresse du serveur::${url:-introuvable, voir le journal}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        id: deploy
+
+      - name: Vérifier le serveur en ligne
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -o pipefail
+          O="Origin: https://arnores.github.io"
+          post() { curl -sS -X POST -H "$O" -H "Content-Type: application/json" -H "Authorization: Bearer ${3:-}" -d "$2" "$URL$1"; }
+          r=$(post /start '{"contact":"x"}'); echo "Contact invalide : $r"; echo "$r" | grep -q '"contact"'
+          r=$(post /start '{"contact":"verification@exhortation.test"}'); echo "$r" | jq -c '{state, daysLeft}'
+          tok=$(echo "$r" | jq -r .token)
+          r=$(post /activate '{"code":"CODE-INEXISTANT-TEST"}' "$tok"); echo "Faux code : $r"
+          echo "$r" | grep -q '"code_invalid"' || { echo "::error::La vérification des codes Chariow ne fonctionne pas (clé API Chariow ?) : $r"; exit 1; }
+          echo "::notice title=Serveur vérifié::inscription et refus d'un faux code OK"
+
