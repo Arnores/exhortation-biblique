@@ -190,7 +190,7 @@ renderSeg();
 /* ---------- Accès : essai gratuit de 30 jours, puis code acheté sur Chariow ---------- */
 const SERVEUR="https://exhortation-biblique.arnores.workers.dev";
 const BOUTIQUE="https://zbztkiql.mychariow.shop";
-const ACHAT={mois:"",an:""}; /* liens Chariow des produits « 1 mois » et « 1 an » */
+const ACHAT={mois:"https://zbztkiql.mychariow.shop/prd_4gh878xw/checkout",an:"https://zbztkiql.mychariow.shop/prd_l6ufo6kl/checkout"}; /* liens Chariow des produits « 1 mois » et « 1 an » */
 const PRIX="1 500 FCFA par mois ou 15 000 FCFA par an";
 const ls={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 if(!ls.get("ebc-device"))ls.set("ebc-device",(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now()));
