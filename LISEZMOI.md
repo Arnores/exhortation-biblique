@@ -37,3 +37,17 @@ Le lien « Télécharger l'application Android » en bas de l'app pointe vers ce
 Gardez une copie de la clé (exhortation-release.keystore) en lieu sûr : sans elle, plus aucune mise à jour possible sur le Play Store.
 
 **Enlever la barre d'adresse (facultatif)** : créer un dépôt public nommé `arnores.github.io`, y ajouter le fichier `.well-known/assetlinks.json` (copie de `android/assetlinks.json`), activer GitHub Pages sur ce dépôt.
+
+## 6. Essai gratuit et abonnement (codes Chariow)
+L'app est gratuite 30 jours, puis payante : 1 500 FCFA par mois ou 15 000 FCFA par an.
+
+- Chaque utilisateur s'inscrit avec son numéro WhatsApp ou son e-mail. Le décompte des 30 jours se fait sur un petit serveur (dossier `serveur/`, Cloudflare Workers, gratuit) : effacer l'app ne relance pas l'essai.
+- Après l'essai, l'utilisateur achète un code sur Chariow (produits « Licences ») et le colle dans l'app. Le serveur vérifie le code auprès de Chariow ; un code ne sert qu'à un seul compte.
+- La demande envoyée à l'IA (modèles de prédication, consignes) est construite par le serveur : sans accès valide, l'app ne la produit plus.
+
+Le serveur est déployé tout seul par GitHub (onglet Actions > « Serveur d'accès ») dès que ces 4 secrets existent (Settings > Secrets and variables > Actions) :
+- `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` : compte Cloudflare (jeton modèle « Edit Cloudflare Workers »)
+- `CHARIOW_API_KEY` : clé API Chariow avec les droits `licenses.read` et `licenses.write`
+- `TOKEN_SECRET` : longue phrase aléatoire (fournie dans les fichiers du projet)
+
+Dans `index.html`, `SERVEUR` donne l'adresse du serveur et `ACHAT` les liens Chariow des produits « 1 mois » et « 1 an ».

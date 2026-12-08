@@ -1,0 +1,14 @@
+# Serveur d'accès (essai gratuit + codes Chariow). Déployé tout seul par GitHub Actions
+# (.github/workflows/serveur.yml) : l'identifiant de l'espace KV est complété au déploiement.
+name = "exhortation-biblique"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://arnores.github.io"
+TRIAL_DAYS = "30"
+
+[[kv_namespaces]]
+binding = "USERS"
+id = "KV_ID_A_REMPLIR"
