@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Version : le numéro augmente à chaque compilation sur GitHub, pour que les mises à jour s'installent par-dessus.
+def runNumber = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+def keystoreFile = rootProject.file('release.keystore')
+def keystorePassword = System.getenv('KEYSTORE_PASSWORD')
+def hasReleaseKey = keystoreFile.exists() && keystorePassword
+
+android {
+    namespace 'io.github.arnores.exhortation'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.arnores.exhortation'
+        minSdk 21
+        targetSdk 36
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile keystoreFile
+                storePassword keystorePassword
+                keyAlias 'exhortation'
+                keyPassword keystorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sans la clé (secrets GitHub absents), on signe avec la clé de test pour que l'APK reste installable.
+            signingConfig = hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

@@ -23,3 +23,17 @@ La clé reste sur le téléphone ; elle n'est jamais dans les fichiers GitHub. C
 
 ## 4. Installer sur le téléphone
 Ouvrir le lien dans Chrome > menu ⋮ > « Ajouter à l'écran d'accueil ».
+
+## 5. Application Android (APK)
+Le dossier `android/` contient l'application Android : elle ouvre le site en plein écran (Trusted Web Activity), avec la même icône. Toute modification du site apparaît donc aussi dans l'application, sans la réinstaller.
+
+À chaque modification du dossier `android/`, GitHub la compile tout seul (onglet Actions > « Application Android »). Sur la branche main, le fichier est publié ici :
+https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk
+Le lien « Télécharger l'application Android » en bas de l'app pointe vers ce fichier.
+
+**Clé de signature (à faire une fois)** : Settings > Secrets and variables > Actions > New repository secret
+- `ANDROID_KEYSTORE_B64` : contenu du fichier ANDROID_KEYSTORE_B64.txt
+- `ANDROID_KEYSTORE_PASSWORD` : le mot de passe de MOT-DE-PASSE.txt
+Gardez une copie de la clé (exhortation-release.keystore) en lieu sûr : sans elle, plus aucune mise à jour possible sur le Play Store.
+
+**Enlever la barre d'adresse (facultatif)** : créer un dépôt public nommé `arnores.github.io`, y ajouter le fichier `.well-known/assetlinks.json` (copie de `android/assetlinks.json`), activer GitHub Pages sur ce dépôt.
