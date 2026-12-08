@@ -4,6 +4,8 @@ name = "exhortation-biblique"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+# Compte Cloudflare d'Arnaud (identifiant public, visible dans les liens du tableau de bord)
+account_id = "e93048bbeb2b8d0e3bd4b34b524427f4"
 
 [vars]
 ALLOWED_ORIGINS = "https://arnores.github.io"
