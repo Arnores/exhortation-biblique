@@ -6,6 +6,7 @@ plugins {
 def runNumber = (System.getenv('VERSION_CODE') ?: '1').toInteger()
 def keystoreFile = rootProject.file('release.keystore')
 def keystorePassword = System.getenv('KEYSTORE_PASSWORD')
+def hasReleaseKey = keystoreFile.exists() && keystorePassword
 
 android {
     namespace 'io.github.arnores.exhortation'
@@ -21,7 +22,7 @@ android {
 
     signingConfigs {
         release {
-            if (keystoreFile.exists() && keystorePassword) {
+            if (hasReleaseKey) {
                 storeFile keystoreFile
                 storePassword keystorePassword
                 keyAlias 'exhortation'
@@ -34,7 +35,7 @@ android {
         release {
             minifyEnabled false
             // Sans la clé (secrets GitHub absents), on signe avec la clé de test pour que l'APK reste installable.
-            signingConfig (keystoreFile.exists() && keystorePassword) ? signingConfigs.release : signingConfigs.debug
+            signingConfig = hasReleaseKey ? signingConfigs.release : signingConfigs.debug
         }
     }
 
