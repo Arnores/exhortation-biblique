@@ -56,9 +56,6 @@ jobs:
           cf() { curl -sS -H "Authorization: Bearer $tok" "https://api.cloudflare.com/client/v4$1"; }
           errs() { jq -c '{success, errors: [.errors[]? | {code, message}]}'; }
           acc=$(printf '%s' "$CF_ACCOUNT" | tr -d '[:space:]')
-          echo "Longueur du jeton : ${#tok} caractères ; longueur de l'Account ID : ${#acc}"
-          echo "Jeton utilisateur :"; cf /user/tokens/verify | errs
-          echo "Jeton de compte :"; cf "/accounts/$acc/tokens/verify" | errs
           echo "Compte :"; cf "/accounts/$acc" | errs
           if [ "$(cf "/accounts/$acc" | jq -r '.success')" != "true" ]; then
             acc=$(grep -oE '^account_id = "[0-9a-f]{32}"' wrangler.toml | grep -oE '[0-9a-f]{32}')
