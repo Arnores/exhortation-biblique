@@ -100,3 +100,21 @@ jobs:
           rm -f /tmp/secrets.json
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.log | head -1)
           echo "::notice title=Adresse du serveur::${url:-introuvable, voir le journal}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        id: deploy
+
+      - name: Vérifier le serveur en ligne
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -o pipefail
+          O="Origin: https://arnores.github.io"
+          post() { curl -sS -X POST -H "$O" -H "Content-Type: application/json" -H "Authorization: Bearer ${3:-}" -d "$2" "$URL$1"; }
+          r=$(post /start '{"contact":"x"}'); echo "Contact invalide : $r"; echo "$r" | grep -q '"contact"'
+          r=$(post /start '{"contact":"verification@exhortation.test"}'); echo "$r" | jq -c '{state, daysLeft}'
+          tok=$(echo "$r" | jq -r .token)
+          r=$(post /activate '{"code":"CODE-INEXISTANT-TEST"}' "$tok"); echo "Faux code : $r"
+          echo "$r" | grep -q '"code_invalid"' || { echo "::error::La vérification des codes Chariow ne fonctionne pas (clé API Chariow ?) : $r"; exit 1; }
+          echo "::notice title=Serveur vérifié::inscription et refus d'un faux code OK"
+
