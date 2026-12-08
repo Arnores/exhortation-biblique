@@ -1,0 +1,70 @@
+name: Application Android
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Clé de signature (secrets ANDROID_KEYSTORE_B64 et ANDROID_KEYSTORE_PASSWORD)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > android/release.keystore
+            echo "Clé définitive trouvée."
+          else
+            echo "::warning::Secrets absents : APK signé avec une clé de test."
+          fi
+
+      - name: Compiler l'APK et le paquet Play Store
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon assembleRelease bundleRelease
+
+      - name: Renommer
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk out/exhortation-biblique.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/exhortation-biblique.aab
+          rm -f android/release.keystore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exhortation-biblique-android
+          path: out/
+
+      - name: Publier le lien de téléchargement (branche main)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android
+          name: Application Android
+          body: |
+            Télécharger « exhortation-biblique.apk » sur le téléphone, puis l'ouvrir pour l'installer
+            (autoriser l'installation depuis Chrome ou le gestionnaire de fichiers si le téléphone le demande).
+            Le fichier .aab sert uniquement pour le Google Play Store.
+          files: |
+            out/exhortation-biblique.apk
+            out/exhortation-biblique.aab

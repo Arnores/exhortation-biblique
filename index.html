@@ -85,7 +85,8 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .foot{border-top:1px solid var(--line);padding-block:20px calc(20px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;color:var(--mut)}
 .foot a{color:var(--red);font-weight:600;white-space:nowrap}
 .foot p{margin:8px 0}
-.foot .guide{font-size:14px;margin:0 0 6px}.foot .guide a{color:var(--mut);text-decoration:underline}
+.foot .guide{font-size:14px;margin:0 0 6px}
+.foot .inst{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center}.foot .inst button{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--red);color:var(--onred);font:600 15px "Source Sans 3",sans-serif;cursor:pointer}.foot .guide a{color:var(--mut);text-decoration:underline}
 </style>
 </head>
 <body>
@@ -135,6 +136,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </section>
 </main>
 <footer class="pad foot">
+  <p class="inst" id="inst" hidden><button type="button" id="instBtn" hidden>Installer l'application</button><a id="apkLink" href="https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk" hidden>Télécharger l'application Android</a><span id="iosHint" hidden>Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil »</span></p>
   <p class="guide"><a href="https://zbztkiql.mychariow.shop/prd_wng1w7lc/checkout" target="_blank" rel="noopener">Guide d'utilisation · soutenir le concepteur</a></p>
   <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a></p>
 </footer>
@@ -215,6 +217,13 @@ const canGo=()=>{$("go").disabled=busy||$("insp").value.trim().length<10;$("go")
 $("insp").oninput=canGo;
 keyUI();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* Installation : bouton « Installer » (Chrome), lien vers l'APK Android, astuce iPhone. Masqué quand l'app est déjà installée. */
+(()=>{const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;if(standalone)return;
+  const ua=navigator.userAgent,show=id=>{$(id).hidden=false;$("inst").hidden=false};let bip=null;
+  if(/Android/i.test(ua))show("apkLink");else if(/iPhone|iPad|iPod/i.test(ua))show("iosHint");
+  addEventListener("beforeinstallprompt",e=>{e.preventDefault();bip=e;show("instBtn")});
+  $("instBtn").onclick=async()=>{if(!bip)return;bip.prompt();await bip.userChoice;bip=null;$("instBtn").hidden=true};
+  addEventListener("appinstalled",()=>{$("inst").hidden=true});})();
 
 function versionRule(){
   const v=$("ver").value,t=VERSIONS[v];

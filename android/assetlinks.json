@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.arnores.exhortation",
+    "sha256_cert_fingerprints": ["F5:BD:1C:D2:86:84:A2:20:63:F7:44:0F:B7:E0:A7:D1:0A:E3:4D:AD:F2:1D:A0:41:57:71:B0:D6:84:DE:47:91"]
+  }
+}]
