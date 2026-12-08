@@ -51,13 +51,17 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          cf() { curl -sS -H "Authorization: Bearer $(echo "$CF_TOKEN" | tr -d '[:space:]')" "https://api.cloudflare.com/client/v4$1"; }
-          [ "$(cf /user/tokens/verify | jq -r '.success')" = "true" ] || { echo "::error::Jeton Cloudflare refusé : recréez CLOUDFLARE_API_TOKEN (modèle Edit Cloudflare Workers)"; exit 1; }
-          acc=$(echo "$CF_ACCOUNT" | tr -d '[:space:]')
+          tok=$(printf '%s' "$CF_TOKEN" | tr -d '[:space:]')
+          cf() { curl -sS -H "Authorization: Bearer $tok" "https://api.cloudflare.com/client/v4$1"; }
+          errs() { jq -c '{success, errors: [.errors[]? | {code, message}]}'; }
+          acc=$(printf '%s' "$CF_ACCOUNT" | tr -d '[:space:]')
+          echo "Longueur du jeton : ${#tok} caractères ; longueur de l'Account ID : ${#acc}"
+          echo "Jeton utilisateur :"; cf /user/tokens/verify | errs
+          echo "Jeton de compte :"; cf "/accounts/$acc/tokens/verify" | errs
+          echo "Compte :"; cf "/accounts/$acc" | errs
           if [ "$(cf "/accounts/$acc" | jq -r '.success')" != "true" ]; then
-            acc=$(cf "/accounts?per_page=5" | jq -r '.result[0].id // empty')
-            [ -n "$acc" ] || { echo "::error::Aucun compte Cloudflare accessible avec ce jeton"; exit 1; }
-            echo "::warning::CLOUDFLARE_ACCOUNT_ID ne correspond pas au jeton : le compte du jeton est utilisé"
+            other=$(cf "/accounts?per_page=5" | jq -r '.result[0].id // empty')
+            if [ -n "$other" ]; then acc="$other"; echo "::warning::CLOUDFLARE_ACCOUNT_ID ne correspond pas au jeton : le compte du jeton est utilisé"; fi
           fi
           echo "::add-mask::$acc"
           echo "CF_ACCOUNT_OK=$acc" >> "$GITHUB_ENV"
@@ -69,9 +73,11 @@ jobs:
         run: |
           CF_TOKEN=$(echo "$CF_TOKEN" | tr -d '[:space:]')
           api="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_OK/storage/kv/namespaces"
-          id=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$api?per_page=100" | jq -r '.result[] | select(.title=="exhortation-users") | .id' | head -1)
+          list=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" "$api?per_page=100")
+          echo "$list" | jq -c '{success, errors: [.errors[]? | {code, message}]}'
+          id=$(echo "$list" | jq -r '.result[]? | select(.title=="exhortation-users") | .id' | head -1)
           if [ -z "$id" ]; then
-            id=$(curl -fsS -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"title":"exhortation-users"}' "$api" | jq -r '.result.id')
+            id=$(curl -sS -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"title":"exhortation-users"}' "$api" | jq -r '.result.id')
           fi
           [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::Impossible de créer l'espace KV"; exit 1; }
           sed -i "s/KV_ID_A_REMPLIR/$id/" wrangler.toml
