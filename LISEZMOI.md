@@ -13,7 +13,7 @@ Après 1 à 2 minutes, l'app est en ligne : https://arnores.github.io/exhortatio
 
 ## 3. Générer les messages
 
-**Sans clé (gratuit)** : remplissez les réglages et l'inspiration, appuyez sur « Préparer le message », puis sur « Ouvrir Claude », « Ouvrir ChatGPT » ou « Ouvrir Gemini ». La demande est copiée ; collez-la dans l'IA si besoin. Copiez ensuite la réponse, collez-la dans l'app et appuyez sur « Mettre en page le message » pour la télécharger en Word ou PDF.
+**Sans clé (gratuit)** : remplissez les réglages et l'inspiration, appuyez sur « Préparer le message », puis sur « Ouvrir Claude », « Ouvrir ChatGPT », « Ouvrir Gemini » ou « Ouvrir DeepSeek ». La demande est copiée ; collez-la dans l'IA si besoin. Copiez ensuite la réponse, collez-la dans l'app et appuyez sur « Mettre en page le message » pour la télécharger en Word ou PDF.
 
 **Avec une clé API (facultatif, payant)** : la génération se fait directement dans l'app.
 1. Créer un compte sur https://platform.claude.com/ et ajouter du crédit (Billing).
