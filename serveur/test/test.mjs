@@ -63,5 +63,6 @@ lic["GOOD-1"].status="revoked";const v=JSON.parse(store.get("u:2290196022542"));
  r=await call("/image",{desc:"David and Goliath"},t);assert.equal(r[0],200);
  r=await call("/image",{desc:"Zacchaeus in the tree"},t);assert.equal(r[0],429);assert.equal(r[1].error,"image_limit");
  r=await call("/image",{desc:"Noah"},tok2);assert.equal(r[0],402);
- delete env.AI;}
+ delete env.AI;
+ const [sf,bf]=await call("/prompt",{...form,pub:"Culte en famille"},t);assert.equal(sf,200);assert.match(bf.prompt,/valeurs familiales africaines/);}
 console.log("OK: tous les tests passent");
