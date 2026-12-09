@@ -161,7 +161,7 @@ const DURS=[5,10,15,30,45,60];
 const LEN={5:["1 page",300,400],10:["1 page",400,500],15:["1 à 2 pages",600,800],30:["2 à 3 pages",900,1200],45:["3 pages",1200,1500],60:["4 pages au plus",1500,1800]};
 const nf=n=>n.toLocaleString("fr-FR");
 const pagesOf=w=>{const p=w/450;return p<=1.15?"1 page":"environ "+String(Math.round(p*2)/2).replace(".",",")+" pages"};
-const PUBLICS=["Église entière","Adultes","Femmes","Hommes","Jeunes (18-30 ans)","Jeunes filles","Jeunes garçons","Adolescents (12-17 ans)","Cérémonie funèbre","Présentation d'enfant","Cérémonie de Mariage","Baptême d'eau"];
+const PUBLICS=["Église entière","Adultes","Femmes","Hommes","Jeunes (18-30 ans)","Jeunes filles","Jeunes garçons","Adolescents (12-17 ans)","Enfants (4-11 ans)","Culte en famille","Cérémonie funèbre","Présentation d'enfant","Cérémonie de Mariage","Baptême d'eau"];
 const MODELS=["1 – Classique","2 – Anecdote","3 – Bénin pentecôtiste","4 – Pédagogique (style du Rév. Pierre Arayé)","5 – Le réveil (inspiré de Marcello Tunasi)","6 – Les principes (inspiré du Dr Mamadou Karambiri)","7 – Le prince des prédicateurs (inspiré de Spurgeon)","8 – L'appel (inspiré de Billy Graham)","9 – Le texte expliqué (inspiré de John Stott)","10 – Le souffle (inspiré de Martin Luther King)"];
 const VERSIONS={"Louis Segond 1910":"free","Darby":"free","Martin":"free","Semeur":"prot","Français courant":"prot","Segond 21":"prot","Nouvelle Bible Segond":"prot","Fon":"nat","Gun":"nat"};
 const S={fmt:"exh",dur:30};
