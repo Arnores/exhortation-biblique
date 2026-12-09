@@ -288,16 +288,27 @@ if(A&&A.token)srv("/status").then(()=>renderAcc()).catch(e=>{if(e.code==="login"
 
 const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>");
+/* Ligne d'illustration, quelle que soit la façon dont l'IA l'a écrite : [Illustration : scène | scene],
+   avec ou sans crochets, en citation, en liste, en gras, avec crochets échappés (\[ \]) ou un émoji devant. */
+function illus(l){
+  let t=l.replace(/\\([\[\]()|*_])/g,"$1").replace(/^(?:>\s*|[-*•]\s+|\d+[.)]\s+)+/,"").replace(/[*_]+/g,"").replace(/^[^\p{L}\[(]+/u,"").trim();
+  const br=/^[\[(]/.test(t);
+  const m=t.match(/^[\[(]?\s*(?:Illustration|Image|Dessin)(?:\s*n?°?\s*\d+)?\s*[:：-]\s*(.+?)\s*[\])]?\.?$/i);
+  if(!m)return null;
+  if(!br&&(!$("pub").value.startsWith("Enfants")||t.length>260))return null;
+  const [fr,en]=m[1].split("|").map(x=>x.trim().replace(/^["«“]\s*|\s*["»”]$/g,""));
+  return fr.length>3?{t:"img",x:fr,en:en||fr}:null;
+}
 function parse(md){
   const out=[];let list=null;
   for(const raw of md.split(/\r?\n/)){
     const l=raw.trim();
+    const il=illus(l);
+    if(il){list=null;out.push(il);continue}
     const m=l.match(/^[-*•]\s+(.*)/)||l.match(/^\d+[.)]\s+(.*)/);
     if(m){if(!list){list={t:"li",items:[]};out.push(list)}list.items.push(m[1]);continue}
     list=null;
     if(!l)continue;
-    const il=l.replace(/\*+/g,"").match(/^\[\s*Illustration\s*:\s*([^|\]]+?)\s*(?:\|\s*([^\]]+?)\s*)?\]\.?$/i);
-    if(il){out.push({t:"img",x:il[1],en:il[2]||il[1]});continue}
     if(l.startsWith("### "))out.push({t:"h3",x:l.slice(4)});
     else if(l.startsWith("## "))out.push({t:"h2",x:l.slice(3)});
     else if(l.startsWith("# "))out.push({t:"h1",x:l.slice(2)});
