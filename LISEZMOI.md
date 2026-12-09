@@ -13,7 +13,7 @@ Après 1 à 2 minutes, l'app est en ligne : https://arnores.github.io/exhortatio
 
 ## 3. Générer les messages
 
-**Sans clé (gratuit)** : remplissez les réglages et l'inspiration, appuyez sur « Préparer le message », puis sur « Ouvrir Claude », « Ouvrir ChatGPT », « Ouvrir Gemini » ou « Ouvrir DeepSeek ». La demande est copiée ; collez-la dans l'IA si besoin. Copiez ensuite la réponse, collez-la dans l'app et appuyez sur « Mettre en page le message » pour la télécharger en Word ou PDF.
+**Sans clé (gratuit)** : remplissez les réglages et l'inspiration, appuyez sur « Générer le message », puis sur « Envoyer à mon app d'IA » : le téléphone affiche les apps d'IA installées (Claude, ChatGPT, Gemini…), la demande y arrive déjà écrite. Des boutons ouvrent aussi les sites de Claude, ChatGPT, Gemini et DeepSeek (demande copiée). Dans l'IA, appuyez sur « Copier » sous la réponse et revenez : l'app propose « Coller la réponse » en un geste (ou colle toute seule si le téléphone l'a autorisé), puis met en page pour Word ou PDF. On peut aussi « Partager » la réponse vers « Exhortation Biblique ». Si Android ferme l'app pendant qu'on est dans l'IA, elle reprend au même endroit.
 
 **Avec une clé API (facultatif, payant)** : la génération se fait directement dans l'app.
 1. Créer un compte sur https://platform.claude.com/ et ajouter du crédit (Billing).
