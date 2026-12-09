@@ -116,5 +116,8 @@ jobs:
           tok=$(echo "$r" | jq -r .token)
           r=$(post /activate '{"code":"CODE-INEXISTANT-TEST"}' "$tok"); echo "Faux code : $r"
           echo "$r" | grep -q '"code_invalid"' || { echo "::error::La vérification des codes Chariow ne fonctionne pas (clé API Chariow ?) : $r"; exit 1; }
+          r=$(post /image '{"desc":"Noah and the animals entering the ark"}' "$tok")
+          echo "Illustration : $(echo "$r" | head -c 160)"
+          if echo "$r" | grep -q '"data:image'; then echo "::notice title=Illustrations::génération d'image OK"; else echo "::warning title=Illustrations::la génération d'image ne fonctionne pas : $(echo "$r" | head -c 300)"; fi
           echo "::notice title=Serveur vérifié::inscription et refus d'un faux code OK"
 

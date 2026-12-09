@@ -269,8 +269,8 @@ async function image(env, contact, body) {
   if (used >= (+env.IMAGES_PER_DAY || 30)) return [{error: "image_limit"}, 429];
   let out;
   try { out = await env.AI.run(IMAGE_MODEL, {prompt: IMAGE_STYLE + desc, steps: 4}); }
-  catch (e) { console.error("image", e && e.message); return [{error: "image_unavailable"}, 503]; }
-  if (!out || !out.image) return [{error: "image_unavailable"}, 503];
+  catch (e) { console.error("image", e && e.message); return [{error: "image_unavailable", detail: String(e && e.message || e).slice(0, 200)}, 503]; }
+  if (!out || !out.image) return [{error: "image_unavailable", detail: "réponse sans image : " + JSON.stringify(out || null).slice(0, 150)}, 503];
   await env.USERS.put(key, String(used + 1), {expirationTtl: 2 * 86400});
   return [{image: "data:image/jpeg;base64," + out.image}, 200];
 }
