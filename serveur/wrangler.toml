@@ -12,6 +12,8 @@ ALLOWED_ORIGINS = "https://arnores.github.io"
 TRIAL_DAYS = "30"
 # Durée de chaque produit Chariow (jours), utilisée si la licence n'a pas de date d'expiration.
 PLAN_DAYS = '{"prd_4gh878xw":31,"prd_l6ufo6kl":366}'
+# Empreinte de la clé du tableau de bord (/tableau-de-bord). La clé est dans les fichiers du projet, pas ici.
+ADMIN_KEY_HASH = "69f8c059e9b2a032efd70f1319d1470ead18984e973338776287a2b7110d140b"
 
 # Workers AI : illustrations des messages pour enfants (gratuit jusqu'à 10 000 « neurones » par jour)
 [ai]

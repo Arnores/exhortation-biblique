@@ -51,3 +51,13 @@ Le serveur est déployé tout seul par GitHub (onglet Actions > « Serveur d'acc
 - `TOKEN_SECRET` : longue phrase aléatoire (fournie dans les fichiers du projet)
 
 Dans `index.html`, `SERVEUR` donne l'adresse du serveur et `ACHAT` les liens Chariow des produits « 1 mois » et « 1 an ».
+
+## 7. Tableau de bord des utilisateurs (privé)
+Adresse : https://exhortation-biblique.arnores.workers.dev/tableau-de-bord
+
+La page demande une clé (fournie dans les fichiers du projet, `CLE-TABLEAU-DE-BORD.txt`). Elle affiche, mis à jour toutes les 2 minutes :
+- inscrits au total, essais gratuits en cours, abonnés payants, essais terminés sans abonnement ;
+- aujourd'hui : actifs dans la dernière heure, actifs du jour, messages préparés, nouvelles inscriptions, illustrations ;
+- les 14 derniers jours, et les 10 dernières inscriptions (numéros masqués).
+
+Les comptes d'activité commencent le jour de la mise en ligne du tableau de bord ; les inscriptions comptent depuis le début. Le code ne contient que l'empreinte de la clé (`ADMIN_KEY_HASH` dans `serveur/wrangler.toml`) : pour changer de clé, remplacer cette empreinte.
