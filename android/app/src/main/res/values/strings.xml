@@ -4,6 +4,4 @@
     <string name="launch_url">https://arnores.github.io/exhortation-biblique/</string>
     <string name="provider_authority">io.github.arnores.exhortation.fileprovider</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://arnores.github.io\"}}]</string>
-    <!-- Réponse d'une app d'IA partagée vers l'app (bouton Partager → « Exhortation Biblique ») : mise en page directe. -->
-    <string name="share_target" translatable="false">{\"action\": \"https://arnores.github.io/exhortation-biblique/?partage=1\", \"method\": \"GET\", \"params\": {\"title\": \"title\", \"text\": \"text\", \"url\": \"url\"}}</string>
 </resources>
