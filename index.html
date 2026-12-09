@@ -61,6 +61,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .page h2{font-size:22px;line-height:1.2;margin:30px 0 8px;color:var(--green)}
 .page h3{font-size:19px;margin:20px 0 6px}
 .page p{margin:0 0 12px}
+.page figure{margin:18px auto;max-width:420px;text-align:center}.page figure img{width:100%;border-radius:14px;display:block}.page figure .ph{aspect-ratio:1;border:2px dashed #d9cbb8;border-radius:14px;display:grid;place-items:center;padding:16px;color:#8a7d72;font:15px/1.4 system-ui,sans-serif}.page figcaption{font:italic 15px/1.4 Literata,Georgia,serif;color:#6b605a;margin-top:6px}
 .page ul,.page ol{margin:0 0 12px;padding-left:22px}
 .page blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid var(--gold);background:var(--card);font-style:italic;border-radius:0 8px 8px 0}
 .meta{font:14px "Source Sans 3",sans-serif;color:var(--mut);margin-bottom:18px}
@@ -295,6 +296,8 @@ function parse(md){
     if(m){if(!list){list={t:"li",items:[]};out.push(list)}list.items.push(m[1]);continue}
     list=null;
     if(!l)continue;
+    const il=l.replace(/\*+/g,"").match(/^\[\s*Illustration\s*:\s*([^|\]]+?)\s*(?:\|\s*([^\]]+?)\s*)?\]\.?$/i);
+    if(il){out.push({t:"img",x:il[1],en:il[2]||il[1]});continue}
     if(l.startsWith("### "))out.push({t:"h3",x:l.slice(4)});
     else if(l.startsWith("## "))out.push({t:"h2",x:l.slice(3)});
     else if(l.startsWith("# "))out.push({t:"h1",x:l.slice(2)});
@@ -305,8 +308,29 @@ function parse(md){
 }
 function meta(){return `${FORMATS[S.fmt].l} · ${S.dur===60?"1 h":S.dur+" min"} · ${$("pub").value} · ${$("ver").value}`}
 function render(md){
-  $("page").innerHTML=parse(md).map((b,i)=>b.t==="li"?`<ul>${b.items.map(x=>`<li>${inl(x)}</li>`).join("")}</ul>`:b.t==="q"?`<blockquote>${inl(b.x)}</blockquote>`:b.t==="p"?`<p>${inl(b.x)}</p>`:`<${b.t}>${inl(b.x)}</${b.t}>`+(b.t==="h1"?`<div class="meta">${esc(meta())}</div>`:"")).join("");
+  $("page").innerHTML=parse(md).map((b,i)=>b.t==="img"?figHtml(b):b.t==="li"?`<ul>${b.items.map(x=>`<li>${inl(x)}</li>`).join("")}</ul>`:b.t==="q"?`<blockquote>${inl(b.x)}</blockquote>`:b.t==="p"?`<p>${inl(b.x)}</p>`:`<${b.t}>${inl(b.x)}</${b.t}>`+(b.t==="h1"?`<div class="meta">${esc(meta())}</div>`:"")).join("");
 }
+/* Illustrations (messages pour enfants) : générées par le serveur à partir des lignes [Illustration : … | …]. */
+const IMG={};let imgRun=0;
+function figHtml(b){const v=IMG[b.en];
+  const inner=v&&v.startsWith("data:")?`<img src="${v}" alt="${esc(b.x)}">`:`<div class="ph">${v==="fail"?"Illustration non générée. Touchez ici pour réessayer, ou dessinez cette scène.":v==="wait"?"Dessin en cours…":"Illustration à venir"}</div>`;
+  return `<figure>${inner}<figcaption>${inl(b.x)}</figcaption></figure>`}
+async function genImages(){
+  const run=++imgRun,todo=parse(result).filter(b=>b.t==="img"&&!(IMG[b.en]||"").startsWith("data:"));
+  if(!todo.length)return;
+  const base=$("st").textContent.replace(/ · (illustrations? |\d+\/?\d* illustration|limite d'illustrations).*$/,"");let n=0,stop="";
+  for(const b of todo){
+    if(run!==imgRun)return;
+    if(stop){IMG[b.en]="fail";continue}
+    IMG[b.en]="wait";render(result);$("st").textContent=`${base} · illustrations ${n+1}/${todo.length}…`;
+    try{const j=await srv("/image",{desc:b.en});IMG[b.en]=j.image;n++}
+    catch(e){IMG[b.en]="fail";if(["image_limit","image_unavailable","payment_required","login"].includes(e.code))stop=e.code}
+  }
+  if(run!==imgRun)return;
+  render(result);
+  $("st").textContent=base+(n===todo.length?` · ${n} illustration${n>1?"s":""}`:stop==="image_limit"?" · limite d'illustrations du jour atteinte":` · ${n}/${todo.length} illustrations : touchez un cadre vide pour réessayer`);
+}
+$("page").addEventListener("click",e=>{if(!busy&&e.target.closest(".page figure .ph"))genImages()});
 const words=s=>(s.match(/\S+/g)||[]).length;
 const errCopy=c=>({no_key:"Renseignez d'abord votre clé API Claude (en haut du formulaire).",bad_key:"Clé API refusée. Vérifiez-la dans « Clé API Claude ».",no_credit:"Crédit API épuisé : rechargez votre compte sur platform.claude.com.",overloaded:"Le service est surchargé. Réessayez dans une minute.",network:"Connexion perdue. Vérifiez votre réseau puis réessayez.",refusal:"Claude a refusé cette demande. Reformulez le thème ou l'inspiration.",rate_limited:"Trop de demandes en même temps. Patientez un peu puis réessayez.",cancelled:"Génération arrêtée."}[c]||"La génération a échoué. Réessayez dans un instant.");
 function setBusy(b){busy=b;$("stop").hidden=!b;["copy","docx","pdf"].forEach(k=>$(k).disabled=b||!result);$("suggest").disabled=b;canGo()}
@@ -326,6 +350,7 @@ $("form").onsubmit=async e=>{
     result=r.text;render(result);
     const w=words(result);
     $("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)}`+(r.truncated?" · texte coupé : relancez avec une durée plus courte":"");
+    genImages();
   }catch(err){
     result=err.text||"";if(result)render(result);
     $("st").textContent=errCopy(err.code);
@@ -349,7 +374,7 @@ function showAI(prompt){
     b.textContent=name+" : demande copiée";
     window.open(href,"_blank","noopener");
   });
-  $("usePaste").onclick=()=>{const t=$("pasteBox").value.trim();if(!t)return;result=t;render(t);const w=words(t);$("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)}`;["copy","docx","pdf"].forEach(k=>$(k).disabled=false)};
+  $("usePaste").onclick=()=>{const t=$("pasteBox").value.trim();if(!t)return;result=t;render(t);const w=words(t);$("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)}`;["copy","docx","pdf"].forEach(k=>$(k).disabled=false);genImages()};
 }
 
 
@@ -369,7 +394,7 @@ Réponds uniquement en JSON : {"theme":"…","textes":"Livre ch.v-v ; Livre ch.v
   finally{$("suggest").textContent="Proposer";$("suggest").disabled=busy}
 };
 
-$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(result);$("copy").textContent="Copié"}catch(e){$("copy").textContent="Copie impossible"}setTimeout(()=>$("copy").textContent="Copier",1800)};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(result.replace(/\[\s*Illustration\s*:\s*([^|\]]+?)\s*\|[^\]]*\]/gi,"[Illustration : $1]"));$("copy").textContent="Copié"}catch(e){$("copy").textContent="Copie impossible"}setTimeout(()=>$("copy").textContent="Copier",1800)};
 
 function fileBase(){const h=parse(result).find(b=>b.t==="h1");return (h?h.x:"Message").replace(/\*/g,"").replace(/[\\/:*?"<>|]+/g,"").slice(0,80).trim()||"Message"}
 async function offer(name,data,btn){
@@ -386,25 +411,31 @@ $("docx").onclick=async()=>{
   if(!window.JSZip){$("st").textContent="Le module Word n'a pas pu se charger.";return}
   const P=(inner,ppr="")=>`<w:p><w:pPr>${ppr}<w:spacing w:after="160"/></w:pPr>${inner}</w:p>`;
   let body=P(runs(meta(),'<w:color w:val="6B605A"/><w:sz w:val="20"/>'));
+  const pics=[];
   for(const b of parse(result)){
     if(b.t==="h1")body=P(runs(b.x,'<w:b/><w:color w:val="B23A1E"/><w:sz w:val="40"/>'))+body;
     else if(b.t==="h2")body+=P(runs(b.x,'<w:b/><w:color w:val="1F5B45"/><w:sz w:val="30"/>'),'<w:keepNext/><w:spacing w:before="240"/>');
     else if(b.t==="h3")body+=P(runs(b.x,'<w:b/><w:sz w:val="26"/>'),'<w:keepNext/>');
     else if(b.t==="q")body+=P(runs(b.x,'<w:i/><w:sz w:val="24"/>'),'<w:ind w:left="567"/><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="C98A12"/></w:pBdr>');
     else if(b.t==="li")b.items.forEach(x=>body+=P(runs("• "+x,'<w:sz w:val="24"/>'),'<w:ind w:left="425" w:hanging="283"/>'));
+    else if(b.t==="img"){const v=IMG[b.en];
+      if(v&&v.startsWith("data:")){pics.push(v.split(",")[1]);const n=pics.length,E=3240000;
+        body+=P(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${E}" cy="${E}"/><wp:docPr id="${n}" name="Illustration ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="image${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${E}" cy="${E}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,'<w:jc w:val="center"/><w:keepNext/>')}
+      body+=P(runs((v&&v.startsWith("data:")?"":"Illustration : ")+b.x,'<w:i/><w:color w:val="6B605A"/><w:sz w:val="22"/>'),'<w:jc w:val="center"/>')}
     else body+=P(runs(b.x,'<w:sz w:val="24"/>'));
   }
   const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',now=new Date().toISOString().replace(/\.\d+Z$/,"Z");
   const z=new JSZip();
-  z.file("[Content_Types].xml",X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>');
+  z.file("[Content_Types].xml",X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>');
   z.file("_rels/.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>');
-  z.file("word/_rels/document.xml.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/></Relationships>');
+  z.file("word/_rels/document.xml.rels",X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>'+pics.map((_,i)=>`<Relationship Id="rImg${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i+1}.jpeg"/>`).join("")+'</Relationships>');
+  pics.forEach((d,i)=>z.file(`word/media/image${i+1}.jpeg`,d,{base64:true}));
   z.file("word/styles.xml",X+`<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:eastAsia="Georgia" w:cs="Georgia"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`);
   z.file("word/settings.xml",X+`<w:settings ${W}><w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
   z.file("word/fontTable.xml",X+`<w:fonts ${W}><w:font w:name="Georgia"><w:family w:val="roman"/></w:font></w:fonts>`);
   z.file("docProps/core.xml",X+`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(fileBase())}</dc:title><dc:creator>Exhortation Biblique en 1 clic</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
   z.file("docProps/app.xml",X+'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office Word</Application></Properties>');
-  z.file("word/document.xml",X+`<w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  z.file("word/document.xml",X+`<w:document ${W} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   Object.keys(z.files).forEach(k=>{if(z.files[k].dir)delete z.files[k]});
   const blob=await z.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
   offer(fileBase()+".docx",blob,$("docx"));
@@ -431,6 +462,9 @@ $("pdf").onclick=()=>{
     else if(b.t==="h3")put(b.x,15,"bold",[28,23,20],0,4);
     else if(b.t==="q")put(b.x,14,"italic",[28,23,20],18,10,true);
     else if(b.t==="li")b.items.forEach(x=>put("• "+x,14,"normal",[28,23,20],12,4));
+    else if(b.t==="img"){const v=IMG[b.en];
+      if(v&&v.startsWith("data:")){const S=240;if(y+S+30>H-M){doc.addPage();y=M}try{doc.addImage(v,"JPEG",(W-S)/2,y,S,S);y+=S+6}catch(e){}put(b.x,12,"italic",[107,96,90],0,12)}
+      else put("Illustration : "+b.x,12,"italic",[107,96,90],0,10)}
     else put(b.x,14,"normal",[28,23,20],0,8);
   }
   offer(fileBase()+".pdf",doc.output("blob"),$("pdf"));

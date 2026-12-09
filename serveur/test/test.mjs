@@ -51,4 +51,17 @@ store.set("u:2290196022542",JSON.stringify(store2));
 // révocation détectée au contrôle quotidien
 lic["GOOD-1"].status="revoked";const v=JSON.parse(store.get("u:2290196022542"));v.checkedAt-=2*864e5;store.set("u:2290196022542",JSON.stringify(v));
 [s,b]=await call("/status",{},tok);assert.equal(b.state,"expired");
+// prompt pour enfants : plan accroche / récit / leçons + illustrations
+{const t=(await call("/start",{contact:"kid@mail.com",device:"devK"}))[1].token;
+ const [sk,bk]=await call("/prompt",{...form,pub:"Enfants (4-11 ans)"},t);assert.equal(sk,200);assert.match(bk.prompt,/## Accroche/);assert.match(bk.prompt,/\[Illustration :/);
+ const [sa,ba]=await call("/prompt",form,t);assert.doesNotMatch(ba.prompt,/Illustration :/);
+ // illustrations
+ let r=await call("/image",{desc:"Noah and the ark"},t);assert.equal(r[0],503);
+ const seen=[];env.AI={run:async(m,i)=>{seen.push(i.prompt);return {image:"QUJD"}}};env.IMAGES_PER_DAY="2";
+ r=await call("/image",{desc:"Noah and the ark"},t);assert.equal(r[0],200);assert.equal(r[1].image,"data:image/jpeg;base64,QUJD");assert.match(seen[0],/Noah and the ark$/);
+ r=await call("/image",{desc:"x"},t);assert.equal(r[0],400);
+ r=await call("/image",{desc:"David and Goliath"},t);assert.equal(r[0],200);
+ r=await call("/image",{desc:"Zacchaeus in the tree"},t);assert.equal(r[0],429);assert.equal(r[1].error,"image_limit");
+ r=await call("/image",{desc:"Noah"},tok2);assert.equal(r[0],402);
+ delete env.AI;}
 console.log("OK: tous les tests passent");

@@ -10,6 +10,8 @@
 //   ALLOWED_ORIGINS  adresses autorisées à appeler le serveur, séparées par des virgules
 //   TRIAL_DAYS       durée de l'essai (30 par défaut)
 //   PLAN_DAYS        facultatif, durée par produit Chariow si la licence n'a pas de date d'expiration
+//   AI               Workers AI (illustrations des messages pour enfants, modèle FLUX.1 schnell)
+//   IMAGES_PER_DAY   facultatif, nombre d'illustrations par personne et par jour (30 par défaut)
 import {buildPrompt, cleanForm} from "./prompt.js";
 
 const DAY = 86400000;
@@ -42,6 +44,7 @@ export default {
       if (path === "/status") return reply(await status(env, contact));
       if (path === "/activate") return reply(...(await activate(env, contact, body)));
       if (path === "/prompt") return reply(...(await prompt(env, contact, body)));
+      if (path === "/image") return reply(...(await image(env, contact, body)));
       return reply({error: "not_found"}, 404);
     } catch (e) {
       console.error(e && e.stack || e);
@@ -221,4 +224,29 @@ async function prompt(env, contact, body) {
   const F = cleanForm(body);
   if (!F) return [{error: "form"}, 400];
   return [{prompt: buildPrompt(F), contact, ...a}, 200];
+}
+
+// ---------- Illustrations (messages pour enfants) ----------
+
+const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const IMAGE_STYLE = "Colorful children's Bible storybook illustration, warm, joyful and gentle, soft rounded shapes, bright friendly colors. Present-day scenes show West African children and families. Bible scenes are set in ancient Israel with clothing of that time. No text, no letters, no words in the image. Scene: ";
+
+async function image(env, contact, body) {
+  let u = await getUser(env, contact);
+  if (!u) return [{error: "login"}, 401];
+  u = await recheck(env, contact, u);
+  const a = access(env, u);
+  if (a.state === "expired") return [{error: "payment_required", contact, ...a}, 402];
+  const desc = typeof body.desc === "string" ? body.desc.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+  if (desc.length < 5) return [{error: "form"}, 400];
+  if (!env.AI) return [{error: "image_unavailable"}, 503];
+  const key = "img:" + contact + ":" + new Date().toISOString().slice(0, 10);
+  const used = +(await env.USERS.get(key)) || 0;
+  if (used >= (+env.IMAGES_PER_DAY || 30)) return [{error: "image_limit"}, 429];
+  let out;
+  try { out = await env.AI.run(IMAGE_MODEL, {prompt: IMAGE_STYLE + desc, steps: 4}); }
+  catch (e) { console.error("image", e && e.message); return [{error: "image_unavailable"}, 503]; }
+  if (!out || !out.image) return [{error: "image_unavailable"}, 503];
+  await env.USERS.put(key, String(used + 1), {expirationTtl: 2 * 86400});
+  return [{image: "data:image/jpeg;base64," + out.image}, 200];
 }
