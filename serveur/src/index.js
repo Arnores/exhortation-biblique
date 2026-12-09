@@ -12,14 +12,20 @@
 //   PLAN_DAYS        facultatif, durée par produit Chariow si la licence n'a pas de date d'expiration
 //   AI               Workers AI (illustrations des messages pour enfants, modèle FLUX.1 schnell)
 //   IMAGES_PER_DAY   facultatif, nombre d'illustrations par personne et par jour (30 par défaut)
+//   ADMIN_KEY_HASH   empreinte SHA-256 de la clé du tableau de bord (la clé elle-même n'est pas dans le code)
+//
+// Tableau de bord privé : ouvrir /tableau-de-bord sur l'adresse du serveur, avec la clé.
 import {buildPrompt, cleanForm} from "./prompt.js";
+import {DASHBOARD_HTML} from "./dashboard.js";
 
 const DAY = 86400000;
 const CHARIOW = "https://api.chariow.com/v1";
 const RECHECK = DAY; // revérifie un code chez Chariow au plus une fois par jour
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    const path = new URL(req.url).pathname.replace(/\/+$/, "");
+    if (path === "/tableau-de-bord") return dashboard(req, env);
     const origin = req.headers.get("origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
     const cors = {
@@ -36,15 +42,31 @@ export default {
 
     let body = {};
     try { body = await req.json(); } catch (e) { return reply({error: "bad_request"}, 400); }
-    const path = new URL(req.url).pathname.replace(/\/+$/, "");
+    // Statistiques : écrites après la réponse, sans jamais faire échouer la demande.
+    const track = (contact, kind) => {
+      const job = record(env, contact, kind).catch(e => console.error("stats", e && e.message));
+      if (ctx && ctx.waitUntil) ctx.waitUntil(job); else return job;
+    };
     try {
-      if (path === "/start") return reply(...(await start(env, body)));
+      if (path === "/start") {
+        const r = await start(env, body);
+        if (r[1] === 200) await track(r[0].contact, "seen");
+        return reply(...r);
+      }
       const contact = await readToken(env, req.headers.get("authorization"));
       if (!contact) return reply({error: "login"}, 401);
-      if (path === "/status") return reply(await status(env, contact));
+      if (path === "/status") { await track(contact, "seen"); return reply(await status(env, contact)); }
       if (path === "/activate") return reply(...(await activate(env, contact, body)));
-      if (path === "/prompt") return reply(...(await prompt(env, contact, body)));
-      if (path === "/image") return reply(...(await image(env, contact, body)));
+      if (path === "/prompt") {
+        const r = await prompt(env, contact, body);
+        if (r[1] === 200) await track(contact, "prompt");
+        return reply(...r);
+      }
+      if (path === "/image") {
+        const r = await image(env, contact, body);
+        if (r[1] === 200) await track(contact, "image");
+        return reply(...r);
+      }
       return reply({error: "not_found"}, 404);
     } catch (e) {
       console.error(e && e.stack || e);
@@ -86,7 +108,9 @@ async function readToken(env, header) {
 // ---------- Comptes ----------
 
 const getUser = async (env, contact) => JSON.parse((await env.USERS.get("u:" + contact)) || "null");
-const putUser = (env, contact, u) => env.USERS.put("u:" + contact, JSON.stringify(u));
+// Le résumé (métadonnées) permet au tableau de bord de compter les comptes sans les ouvrir un par un.
+const userMeta = u => ({c: u.created, t: u.trialStart, p: u.paidUntil || null});
+const putUser = (env, contact, u) => env.USERS.put("u:" + contact, JSON.stringify(u), {metadata: userMeta(u)});
 
 // État d'accès d'un compte : essai, payé ou terminé.
 function access(env, u, now = Date.now()) {
@@ -249,4 +273,103 @@ async function image(env, contact, body) {
   if (!out || !out.image) return [{error: "image_unavailable"}, 503];
   await env.USERS.put(key, String(used + 1), {expirationTtl: 2 * 86400});
   return [{image: "data:image/jpeg;base64," + out.image}, 200];
+}
+
+// ---------- Statistiques et tableau de bord ----------
+
+// Compte de vérification créé à chaque déploiement : exclu des chiffres.
+const TEST_CONTACT = "verification@exhortation.test";
+const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+async function shortId(contact) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(contact)));
+  return [...h.slice(0, 6)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+// Une fiche par jour : messages préparés (p), illustrations (i), dernière activité de chaque personne (a),
+// sous un identifiant court et anonyme. Une simple visite n'écrit qu'une fois par demi-heure par personne,
+// pour rester loin de la limite gratuite de Cloudflare (1 000 écritures par jour).
+export async function record(env, contact, kind, now = Date.now()) {
+  if (!contact || contact === TEST_CONTACT) return;
+  const key = "s:" + today(now);
+  const day = JSON.parse((await env.USERS.get(key)) || "null") || {p: 0, i: 0, a: {}};
+  const id = await shortId(contact);
+  if (kind === "seen" && day.a[id] && now - day.a[id] < 30 * 60000) return;
+  day.a[id] = now;
+  if (kind === "prompt") day.p++;
+  if (kind === "image") day.i++;
+  await env.USERS.put(key, JSON.stringify(day), {expirationTtl: 400 * 86400});
+}
+
+async function sha256hex(text) {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(text)))].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+// Numéro ou e-mail masqué : assez pour reconnaître une personne qu'on connaît, pas pour la contacter.
+export function mask(contact) {
+  if (contact.includes("@")) {
+    const [a, d] = contact.split("@");
+    return a.slice(0, 2) + "•••@" + d;
+  }
+  return "+" + contact.slice(0, 3) + " •• •• " + contact.slice(-2);
+}
+
+async function dashboard(req, env) {
+  const headers = {"cache-control": "no-store", "x-robots-tag": "noindex", "referrer-policy": "no-referrer"};
+  if (req.method === "GET") return new Response(DASHBOARD_HTML, {headers: {...headers, "content-type": "text/html; charset=utf-8"}});
+  const json = (d, s = 200) => new Response(JSON.stringify(d), {status: s, headers: {...headers, "content-type": "application/json; charset=utf-8"}});
+  if (req.method !== "POST") return json({error: "method"}, 405);
+  let body = {};
+  try { body = await req.json(); } catch (e) {}
+  const expected = String(env.ADMIN_KEY_HASH || "").toLowerCase();
+  if (!expected || (await sha256hex(String(body.cle || ""))) !== expected) return json({error: "cle"}, 403);
+  try { return json(await stats(env)); }
+  catch (e) { console.error(e && e.stack || e); return json({error: "server"}, 500); }
+}
+
+export async function stats(env, now = Date.now()) {
+  const users = [];
+  let cursor;
+  do {
+    const page = await env.USERS.list({prefix: "u:", cursor});
+    for (const k of page.keys) {
+      const contact = k.name.slice(2);
+      if (contact === TEST_CONTACT) continue;
+      let m = k.metadata;
+      if (!m) { // compte créé avant le tableau de bord : on lui ajoute son résumé une fois pour toutes
+        const u = await getUser(env, contact);
+        if (!u) continue;
+        await putUser(env, contact, u);
+        m = userMeta(u);
+      }
+      users.push({contact, created: m.c, trialStart: m.t, paidUntil: m.p});
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+
+  const count = {total: users.length, trial: 0, paid: 0, expired: 0, noTrial: 0};
+  const signups = {};
+  for (const u of users) {
+    const a = access(env, u, now);
+    count[a.state]++;
+    if (!u.trialStart && a.state !== "paid") count.noTrial++;
+    u.state = a.state;
+    const d = String(u.created || "").slice(0, 10);
+    signups[d] = (signups[d] || 0) + 1;
+  }
+
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = today(now - i * DAY);
+    const s = JSON.parse((await env.USERS.get("s:" + d)) || "null") || {p: 0, i: 0, a: {}};
+    days.push({day: d, signups: signups[d] || 0, active: Object.keys(s.a).length, prompts: s.p, images: s.i, last: Object.entries(s.a)});
+  }
+  // Personnes actives dans la dernière heure (aujourd'hui et hier, pour passer minuit)
+  const recent = new Set();
+  for (const d of days.slice(-2)) for (const [id, t] of d.last) if (now - t < 3600000) recent.add(id);
+  days.forEach(d => delete d.last);
+  const sum = n => Object.entries(signups).filter(([d]) => d >= today(now - (n - 1) * DAY)).reduce((a, [, v]) => a + v, 0);
+
+  const latest = users.filter(u => u.created).sort((a, b) => String(b.created).localeCompare(String(a.created))).slice(0, 10)
+    .map(u => ({who: mask(u.contact), created: u.created, state: u.state}));
+  return {now: new Date(now).toISOString(), count, activeLastHour: recent.size, signupsToday: sum(1), signups7: sum(7), signups30: sum(30), days, latest};
 }

@@ -1,8 +1,9 @@
 // Test du serveur sans Cloudflare : node test/test.mjs
-import worker, {normContact} from "../src/index.js";
+import worker, {normContact, mask, stats} from "../src/index.js";
 import assert from "node:assert/strict";
-const store=new Map();
-const env={USERS:{get:async k=>store.get(k)??null,put:async(k,v)=>{store.set(k,v)}},TOKEN_SECRET:"test-secret",CHARIOW_API_KEY:"ck",ALLOWED_ORIGINS:"https://arnores.github.io",TRIAL_DAYS:"30"};
+const store=new Map(),meta=new Map();
+const env={USERS:{get:async k=>store.get(k)??null,put:async(k,v,o)=>{store.set(k,v);if(o&&o.metadata)meta.set(k,o.metadata);else meta.delete(k)},
+  list:async({prefix,cursor})=>{const all=[...store.keys()].filter(k=>k.startsWith(prefix)).sort();const i=+(cursor||0);const keys=all.slice(i,i+2).map(name=>({name,metadata:meta.get(name)}));return {keys,list_complete:i+2>=all.length,cursor:String(i+2)}}},TOKEN_SECRET:"test-secret",CHARIOW_API_KEY:"ck",ALLOWED_ORIGINS:"https://arnores.github.io",TRIAL_DAYS:"30"};
 const lic={"GOOD-1":{status:"pending_activation",is_active:false,is_expired:false,expires_at:null},"USED-2":{status:"pending_activation"},"REV-3":{status:"revoked"}};
 const calls=[];
 globalThis.fetch=async(url,o={})=>{calls.push([o.method,url]);const m=url.match(/licenses\/([^/]+)(\/activate)?$/);const k=decodeURIComponent(m[1]);const L=lic[k];
@@ -65,4 +66,25 @@ lic["GOOD-1"].status="revoked";const v=JSON.parse(store.get("u:2290196022542"));
  r=await call("/image",{desc:"Noah"},tok2);assert.equal(r[0],402);
  delete env.AI;
  const [sf,bf]=await call("/prompt",{...form,pub:"Culte en famille"},t);assert.equal(sf,200);assert.match(bf.prompt,/valeurs familiales africaines/);}
+// tableau de bord
+{const page=await worker.fetch(new Request("https://x.workers.dev/tableau-de-bord"),env);assert.equal(page.status,200);assert.match(await page.text(),/Inscrits au total/);
+ const dash=async cle=>{const r=await worker.fetch(new Request("https://x.workers.dev/tableau-de-bord",{method:"POST",headers:{origin:"https://x.workers.dev"},body:JSON.stringify({cle})}),env);return [r.status,await r.json()]};
+ let [sd,bd]=await dash("cle-de-test");assert.equal(sd,403,"sans empreinte, fermé");[sd,bd]=await dash("mauvaise");assert.equal(sd,403);
+ // compte créé avant le tableau de bord (sans résumé) et compte de vérification du déploiement
+ store.set("u:22990000001",JSON.stringify({created:new Date().toISOString(),trialStart:Date.now()-40*864e5,paidUntil:null}));meta.delete("u:22990000001");
+ await call("/start",{contact:"verification@exhortation.test"});
+ const {createHash}=await import("node:crypto");const cle="cle-de-test";env.ADMIN_KEY_HASH=createHash("sha256").update(cle).digest("hex");
+ [sd,bd]=await dash(cle);assert.equal(sd,200,JSON.stringify(bd));
+ const users=[...store.keys()].filter(k=>k.startsWith("u:")&&!k.includes("verification")).length;
+ assert.equal(bd.count.total,users);assert.equal(bd.count.trial+bd.count.paid+bd.count.expired,users);
+ assert.ok(meta.get("u:22990000001"),"résumé ajouté");
+ const t=bd.days[13];assert.ok(t.prompts>=5,String(t.prompts));assert.equal(t.images,2);assert.ok(t.active>=2);assert.ok(bd.activeLastHour>=2);
+ assert.equal(bd.signupsToday,users);assert.equal(bd.latest.length,Math.min(10,users));
+ assert.ok(!JSON.stringify(bd).includes("0196022542"),"pas de numéro en clair");
+ // une simple visite ne réécrit pas la fiche du jour plus d'une fois par demi-heure
+ const k="s:"+new Date().toISOString().slice(0,10),before=store.get(k);await call("/status",{},tok);assert.equal(store.get(k),before);
+ // un échec d'écriture des statistiques ne bloque pas la demande
+ const put=env.USERS.put;env.USERS.put=async(k,...r)=>{if(k.startsWith("s:"))throw new Error("quota");return put(k,...r)};
+ const [sp]=await call("/prompt",form,(await call("/start",{contact:"kid@mail.com"}))[1].token);assert.equal(sp,200);env.USERS.put=put;
+ assert.equal(mask("2290196022542"),"+229 •• •• 42");assert.equal(mask("jean@gmail.com"),"je•••@gmail.com");}
 console.log("OK: tous les tests passent");
