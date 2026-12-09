@@ -79,6 +79,17 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ai .btns button{min-height:48px;border-radius:10px;border:0;background:var(--green);color:#fff;font:700 16px "Source Sans 3",sans-serif;cursor:pointer}
 .ai textarea{min-height:140px}
 .ai ol{margin:0;padding-left:20px}
+.ai .step{font:700 15px "Source Sans 3",sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:6px 0 -4px}
+.ai .share{min-height:56px;border:0;border-radius:12px;background:var(--green);color:#fff;font:700 17px "Source Sans 3",sans-serif;cursor:pointer}
+.ai .btns.alt button{background:var(--card);color:var(--green);border:1px solid var(--green)}
+.ai .tip{font-size:14px;color:var(--mut);margin:0}
+.ai .warnp{font-size:15px;color:var(--red);font-weight:600;margin:0}
+.ai .warnp:empty{display:none}
+.retour{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);color:var(--bg);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;box-shadow:0 -4px 18px rgba(0,0,0,.25);font:15px "Source Sans 3",sans-serif}
+.retour[hidden]{display:none}
+.retour span{flex:1 1 auto;min-width:0;line-height:1.3}
+.retour button{flex:0 0 auto;min-height:48px;padding:8px 14px;border:0;border-radius:10px;background:var(--red);color:var(--onred);font:700 16px "Source Sans 3",sans-serif;cursor:pointer;white-space:nowrap}
+.retour .x{background:transparent;color:var(--bg);font-size:22px;padding:8px 6px;min-width:40px}
 .acc{border:2px solid var(--gold);border-radius:12px;background:var(--bg);padding:12px 14px;display:grid;gap:10px;font-size:15px}
 .acc h2{font:700 19px Literata,Georgia,serif;margin:0;color:var(--ink)}
 .acc p{margin:0}
@@ -112,8 +123,8 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <li><strong>Régler</strong> le format, la durée, le public, le modèle de prédication et la version de la Bible.</li>
 <li><strong>Thème ou textes</strong> : indiquez un thème ou 1 à 3 textes bibliques. Laissez vide ce que vous ne savez pas : l'IA le choisira.</li>
 <li><strong>Inspiration</strong> (obligatoire) : décrivez ce que le Seigneur a mis sur votre cœur et les points à faire ressortir.</li>
-<li><strong>Préparer le message</strong>, puis appuyez sur « Ouvrir Claude », « Ouvrir ChatGPT », « Ouvrir Gemini » ou « Ouvrir DeepSeek ». La demande est copiée : collez-la si besoin et envoyez.</li>
-<li><strong>Mettre en page</strong> : copiez la réponse de l'IA, collez-la dans l'app, puis « Mettre en page le message ».</li>
+<li><strong>Envoyer à l'IA</strong> : appuyez sur « Générer le message », puis « Envoyer à mon app d'IA » et choisissez Claude, ChatGPT ou Gemini : la demande y arrive déjà écrite, il reste à l'envoyer.</li>
+<li><strong>Revenir</strong> : quand l'IA a fini, appuyez sur son bouton « Copier » sous la réponse, puis revenez dans l'app. Un seul bouton « Coller la réponse » suffit : la mise en page se fait toute seule.</li>
 <li><strong>Télécharger</strong> en Word ou en PDF, ou copier le texte pour le partager.</li>
 </ol></details>
   <details class="key" id="keybox" hidden><summary>Clé API Claude (facultatif) <span id="keyState"></span></summary>
@@ -147,6 +158,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
   </article>
 </section>
 </main>
+<div class="retour" id="retour" role="region" aria-label="Retour de l'IA" hidden><span id="retourTxt">Réponse de l'IA copiée ? Un geste suffit.</span><button type="button" id="retourBtn">Coller la réponse</button><button type="button" class="x" id="retourX" aria-label="Fermer">×</button></div>
 <footer class="pad foot">
   <p class="inst" id="inst" hidden><button type="button" id="instBtn" hidden>Installer l'application</button><a id="apkLink" href="https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk" hidden>Télécharger l'application Android</a><span id="iosHint" hidden>Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil »</span></p>
   <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a></p>
@@ -358,23 +370,96 @@ $("form").onsubmit=async e=>{
 };
 $("stop").onclick=()=>ctl?.abort();
 const AIS=[["Claude","https://claude.ai/new?q="],["ChatGPT","https://chatgpt.com/?q="],["Gemini","https://gemini.google.com/app"],["DeepSeek","https://chat.deepseek.com/"]];
-function showAI(prompt){
-  $("st").textContent="Demande prête : envoyez-la à l'IA de votre choix";
-  $("page").innerHTML=`<div class="ai"><h2>Votre demande est prête</h2>
-  <ol><li>Appuyez sur une IA : la demande est copiée et l'IA s'ouvre.</li><li>Si le texte n'apparaît pas déjà, collez-le (appui long, « Coller ») et envoyez.</li><li>Copiez la réponse de l'IA, revenez ici et collez-la plus bas pour la mettre en page et la télécharger en Word ou PDF.</li></ol>
-  <div class="btns">${AIS.map((a,i)=>`<button type="button" data-ai="${i}">Ouvrir ${a[0]}</button>`).join("")}</div>
+/* Aller-retour avec l'IA : la demande part en un geste, la réponse revient en un geste.
+   L'état est gardé sur le téléphone : si Android ferme l'app pendant qu'on est dans l'IA, on reprend au même endroit. */
+const PEND="ebc-ia";
+let pending=null;try{pending=JSON.parse(ls.get(PEND)||"null")}catch(e){}
+if(pending&&!(pending.prompt&&Date.now()-pending.t<12*3600e3))pending=null;
+const setPending=p=>{pending=p;ls.set(PEND,p?JSON.stringify(p):"");showRetour(false)};
+const canShare=!!(navigator.share&&/Android|iPhone|iPad/i.test(navigator.userAgent));
+const isPrompt=t=>!!pending&&(t===pending.prompt.trim()||t.slice(0,120)===pending.prompt.trim().slice(0,120));
+function useText(t,source){
+  t=(t||"").replace(/\r\n?/g,"\n").trim();
+  const w0=$("pasteWarn"),warn=w0||{set textContent(m){$("st").textContent=m}};
+  if(!t){if(warn)warn.textContent="Le presse-papiers est vide. Dans l'IA, appuyez sur « Copier » sous la réponse, puis revenez.";return false}
+  if(isPrompt(t)){if(warn)warn.textContent="C'est encore la demande qui est copiée. Dans l'IA, copiez la réponse (bouton « Copier » sous le texte), puis revenez.";return false}
+  if(words(t)<60){if(warn)warn.textContent="Ce texte est très court pour un message. Copiez toute la réponse de l'IA, puis réessayez.";return false}
+  result=t;render(t);setPending(null);
+  const w=words(t);$("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)} · prêt pour Word ou PDF`;
+  ["copy","docx","pdf"].forEach(k=>$(k).disabled=false);genImages();
+  $("st").closest(".out").scrollIntoView({behavior:"smooth",block:"start"});
+  return true;
+}
+async function pasteFromClipboard(){
+  try{const t=await navigator.clipboard.readText();if(useText(t))return}
+  catch(e){
+    showAIpanel();
+    const box=$("pasteBox"),warn=$("pasteWarn");
+    if(warn)warn.textContent="Le téléphone n'a pas permis la lecture automatique. Appuyez longuement dans le cadre ci-dessous, puis « Coller » : la mise en page suit toute seule.";
+    if(box){box.closest("details").open=true;box.focus();box.scrollIntoView({behavior:"smooth",block:"center"})}
+    return;
+  }
+  showAIpanel();
+}
+function showAIpanel(){if(!$("pasteBox")&&pending)showAI(pending.prompt,true)}
+function showRetour(on){
+  $("retour").hidden=!(on&&pending&&!busy);
+}
+$("retourBtn").onclick=()=>{showRetour(false);pasteFromClipboard()};
+$("retourX").onclick=()=>showRetour(false);
+/* Au retour dans l'app : si le téléphone a déjà autorisé la lecture du presse-papiers, la réponse est mise en page sans rien toucher ;
+   sinon une barre en bas propose « Coller la réponse » en un seul geste. */
+async function onReturn(){
+  if(document.visibilityState!=="visible"||!pending||!pending.left)return;
+  let granted=false;
+  try{granted=(await navigator.permissions.query({name:"clipboard-read"})).state==="granted"}catch(e){}
+  if(granted){try{const t=(await navigator.clipboard.readText()||"").trim();if(t&&!isPrompt(t)&&words(t)>=60&&t!==pending.last){pending.last=t;if(useText(t))return}}catch(e){}}
+  showAIpanel();showRetour(true);
+}
+document.addEventListener("visibilitychange",onReturn);
+window.addEventListener("focus",onReturn);
+const markLeft=()=>{if(pending){pending.left=1;ls.set(PEND,JSON.stringify(pending))}};
+function showAI(prompt,resumed){
+  if(!pending||pending.prompt!==prompt)setPending({prompt,t:Date.now()});
+  $("st").textContent=resumed?"Vous étiez dans l'IA : collez sa réponse pour la mise en page":"Demande prête : envoyez-la à votre IA";
+  $("page").innerHTML=`<div class="ai"><h2>${resumed?"On reprend où vous en étiez":"Votre demande est prête"}</h2>
+  <p class="step">1. Envoyer la demande</p>
+  ${canShare?`<button type="button" class="share" id="shareAI">Envoyer à mon app d'IA</button>
+  <p class="tip">Choisissez Claude, ChatGPT ou Gemini dans la liste : la demande y arrive déjà écrite, appuyez sur Envoyer.</p>
+  <p class="tip">Ou ouvrez le site de l'IA (la demande est copiée, collez-la si elle n'apparaît pas) :</p>`:`<p class="tip">Appuyez sur une IA : la demande est copiée et l'IA s'ouvre. Si le texte n'apparaît pas, collez-le et envoyez.</p>`}
+  <div class="btns${canShare?" alt":""}">${AIS.map((a,i)=>`<button type="button" data-ai="${i}">${a[0]}</button>`).join("")}</div>
   <details><summary>Voir la demande</summary><textarea id="promptBox" readonly></textarea></details>
-  <label for="pasteBox"><strong>Collez ici la réponse de l'IA</strong></label><textarea id="pasteBox" placeholder="Collez le message rédigé par l'IA…"></textarea>
-  <button type="button" class="go" id="usePaste">Mettre en page le message</button></div>`;
+  <p class="step">2. Ramener la réponse</p>
+  <p class="tip">Quand l'IA a fini, appuyez sur son bouton « Copier » sous la réponse, puis revenez ici.</p>
+  <button type="button" class="go" id="pasteBtn">Coller la réponse et mettre en page</button>
+  <p class="warnp" id="pasteWarn" role="alert"></p>
+  <details id="pasteMan"><summary>Coller à la main</summary><textarea id="pasteBox" placeholder="Appui long ici, puis « Coller » : la mise en page se fait toute seule."></textarea>
+  <button type="button" class="ghost" id="usePaste">Mettre en page ce texte</button></details></div>`;
   $("promptBox").value=prompt;
+  if($("shareAI"))$("shareAI").onclick=async()=>{
+    markLeft();
+    try{await navigator.share({text:prompt})}
+    catch(e){if(pending)delete pending.left;if(e.name!=="AbortError"){try{await navigator.clipboard.writeText(prompt)}catch(_){}
+      $("pasteWarn").textContent="Le partage n'a pas marché sur ce téléphone. Utilisez un des boutons ci-dessous."}}
+  };
   $("page").querySelectorAll("[data-ai]").forEach(b=>b.onclick=async()=>{
     const [name,url]=AIS[+b.dataset.ai];
     try{await navigator.clipboard.writeText(prompt)}catch(e){$("promptBox").closest("details").open=true;$("promptBox").select()}
     const href=url.endsWith("=")&&prompt.length<7000?url+encodeURIComponent(prompt):url.replace(/\?q=$/,"");
     b.textContent=name+" : demande copiée";
+    markLeft();
     window.open(href,"_blank","noopener");
   });
-  $("usePaste").onclick=()=>{const t=$("pasteBox").value.trim();if(!t)return;result=t;render(t);const w=words(t);$("st").textContent=`${w.toLocaleString("fr-FR")} mots · ${pagesOf(w)}`;["copy","docx","pdf"].forEach(k=>$(k).disabled=false);genImages()};
+  $("pasteBtn").onclick=pasteFromClipboard;
+  $("pasteBox").addEventListener("paste",()=>setTimeout(()=>useText($("pasteBox").value),0));
+  $("usePaste").onclick=()=>useText($("pasteBox").value);
+  if(resumed)$("pasteBox").closest("details").open=false;
+}
+/* Réponse partagée depuis l'app d'IA (bouton Partager → « Exhortation Biblique ») : mise en page directe. */
+{
+  const q=new URLSearchParams(location.search),t=[q.get("text"),q.get("url")].filter(Boolean).join("\n").trim();
+  if(q.has("partage")||q.has("text")||q.has("title")){history.replaceState(null,"",location.pathname);if(t)useText(t)}
+  else if(pending&&!result){showAI(pending.prompt,true);onReturn()}
 }
 
 

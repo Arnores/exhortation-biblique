@@ -34,5 +34,14 @@
     "education",
     "books",
     "lifestyle"
-  ]
+  ],
+  "share_target": {
+    "action": "./?partage=1",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }
