@@ -61,3 +61,7 @@ La page demande une clé (fournie dans les fichiers du projet, `CLE-TABLEAU-DE-B
 - les 14 derniers jours, et les 10 dernières inscriptions (numéros masqués).
 
 Les comptes d'activité commencent le jour de la mise en ligne du tableau de bord ; les inscriptions comptent depuis le début. Le code ne contient que l'empreinte de la clé (`ADMIN_KEY_HASH` dans `serveur/wrangler.toml`) : pour changer de clé, remplacer cette empreinte.
+
+## Droits
+
+Tous droits réservés. Voir le fichier `LICENSE` : aucune réutilisation du code ou des modèles sans accord écrit de l'auteur.
