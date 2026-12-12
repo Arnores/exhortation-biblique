@@ -10,7 +10,8 @@
 //   ALLOWED_ORIGINS  adresses autorisées à appeler le serveur, séparées par des virgules
 //   TRIAL_DAYS       durée de l'essai (30 par défaut)
 //   PLAN_DAYS        facultatif, durée par produit Chariow si la licence n'a pas de date d'expiration
-//   AI               Workers AI (illustrations des messages pour enfants, modèle FLUX.1 schnell)
+//   AI               Workers AI (illustrations des messages pour enfants, modèle FLUX.1 schnell,
+//                    nouvel essai puis modèles de secours en cas d'échec, scènes déjà dessinées gardées 30 jours)
 //   IMAGES_PER_DAY   facultatif, nombre d'illustrations par personne et par jour (30 par défaut)
 //   MAX_DEVICES      facultatif, nombre de téléphones par compte payé (2 par défaut)
 //   ADMIN_KEY_HASH   empreinte SHA-256 de la clé du tableau de bord (la clé elle-même n'est pas dans le code)
@@ -298,7 +299,56 @@ async function prompt(env, contact, body) {
 // ---------- Illustrations (messages pour enfants) ----------
 
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+// Modèles de secours, essayés seulement si FLUX échoue deux fois (hors quota épuisé).
+const IMAGE_FALLBACKS = ["@cf/lykon/dreamshaper-8-lcm", "@cf/bytedance/stable-diffusion-xl-lightning"];
 const IMAGE_STYLE = "Colorful children's Bible storybook illustration, warm, joyful and gentle, soft rounded shapes, bright friendly colors. Present-day scenes show West African children and families. Bible scenes are set in ancient Israel with clothing of that time. No text, no letters, no words in the image. Scene: ";
+const IMAGE_CACHE_TTL = 30 * 86400; // une scène déjà dessinée est resservie pendant 30 jours, sans rien consommer
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Quota gratuit Workers AI (10 000 neurones par jour, remis à zéro à minuit UTC) épuisé : inutile d'insister.
+const quotaError = msg => /\b4006\b|daily free allocation|neurons/i.test(msg);
+
+async function sha(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+function b64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// Réponse d'un modèle d'image → data URL (FLUX renvoie {image: base64}, les autres un flux d'octets PNG).
+async function toDataUrl(out) {
+  if (!out) return null;
+  if (typeof out.image === "string" && out.image) return "data:image/jpeg;base64," + out.image;
+  let bytes = null;
+  if (out instanceof Uint8Array) bytes = out;
+  else if (out instanceof ArrayBuffer) bytes = new Uint8Array(out);
+  else if (typeof out.getReader === "function") bytes = new Uint8Array(await new Response(out).arrayBuffer());
+  if (!bytes || bytes.length < 100) return null;
+  const mime = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : "image/jpeg";
+  return "data:" + mime + ";base64," + b64(bytes);
+}
+async function draw(env, desc) {
+  const prompt = IMAGE_STYLE + desc;
+  const tries = [[IMAGE_MODEL, {prompt, steps: 4}], [IMAGE_MODEL, {prompt, steps: 4}],
+    ...IMAGE_FALLBACKS.map(m => [m, {prompt, num_steps: m.includes("lightning") ? 4 : 8, width: 768, height: 768}])];
+  let first = "";
+  for (let i = 0; i < tries.length; i++) {
+    const [model, input] = tries[i];
+    try {
+      const url = await toDataUrl(await env.AI.run(model, input));
+      if (url) return {url};
+      if (!first) first = model + " : réponse sans image";
+    } catch (e) {
+      const msg = String(e && e.message || e).slice(0, 200);
+      console.error("image", model, msg);
+      if (!first) first = msg;
+      if (quotaError(msg)) return {quota: true, detail: msg};
+    }
+    if (i === 0) await sleep(1500);
+  }
+  return {detail: first};
+}
 
 async function image(env, contact, body) {
   let u = await getUser(env, contact);
@@ -308,16 +358,19 @@ async function image(env, contact, body) {
   if (a.state === "expired") return [{error: "payment_required", contact, ...a}, 402];
   const desc = typeof body.desc === "string" ? body.desc.replace(/\s+/g, " ").trim().slice(0, 400) : "";
   if (desc.length < 5) return [{error: "form"}, 400];
+  const ckey = "imgc:" + await sha(desc.toLowerCase());
+  const cached = await env.USERS.get(ckey);
+  if (cached) return [{image: cached, cached: true}, 200];
   if (!env.AI) return [{error: "image_unavailable"}, 503];
   const key = "img:" + contact + ":" + new Date().toISOString().slice(0, 10);
   const used = +(await env.USERS.get(key)) || 0;
   if (used >= (+env.IMAGES_PER_DAY || 30)) return [{error: "image_limit"}, 429];
-  let out;
-  try { out = await env.AI.run(IMAGE_MODEL, {prompt: IMAGE_STYLE + desc, steps: 4}); }
-  catch (e) { console.error("image", e && e.message); return [{error: "image_unavailable", detail: String(e && e.message || e).slice(0, 200)}, 503]; }
-  if (!out || !out.image) return [{error: "image_unavailable", detail: "réponse sans image : " + JSON.stringify(out || null).slice(0, 150)}, 503];
+  const r = await draw(env, desc);
+  if (r.quota) return [{error: "image_quota", detail: r.detail}, 503];
+  if (!r.url) return [{error: "image_unavailable", detail: r.detail}, 503];
   await env.USERS.put(key, String(used + 1), {expirationTtl: 2 * 86400});
-  return [{image: "data:image/jpeg;base64," + out.image}, 200];
+  try { await env.USERS.put(ckey, r.url, {expirationTtl: IMAGE_CACHE_TTL}); } catch (e) { console.error("cache image", e && e.message); }
+  return [{image: r.url}, 200];
 }
 
 // ---------- Statistiques et tableau de bord ----------
