@@ -97,6 +97,13 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .foot a{color:var(--red);font-weight:600;white-space:nowrap}
 .foot p{margin:8px 0}
 .foot .inst{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center}.foot .inst button{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--red);color:var(--onred);font:600 15px "Source Sans 3",sans-serif;cursor:pointer}
+.share{margin:12px 16px 0;border:1px solid var(--gold);border-radius:12px;background:var(--card);padding:12px 14px;display:grid;gap:10px;font-size:15px}
+.share p{margin:0}.share strong{font-family:Literata,Georgia,serif;font-size:17px}
+.share .sb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.share .sb button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--green);background:transparent;color:var(--green);font:600 15px "Source Sans 3",sans-serif;cursor:pointer}
+.share .sb button.wa{background:var(--green);color:#fff}
+.share .sb .later{border:0;color:var(--mut);margin-left:auto;padding-inline:6px}
+.foot .shareLink{background:none;border:0;padding:0;color:var(--red);font:600 14px "Source Sans 3",sans-serif;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -140,6 +147,8 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
     <button type="button" id="docx" class="pri" disabled>Word</button>
     <button type="button" id="pdf" class="pri" disabled>PDF</button>
   </div>
+  <div class="share" id="share" hidden><p><strong>Ce message vous a été utile ?</strong><br>Pensez aux serviteurs de Dieu autour de vous : pasteurs, diacres, orateurs, responsables de jeunes. Faites-leur connaître l'app : ils l'essaient gratuitement pendant 1 mois.</p>
+    <div class="sb"><button type="button" class="wa" id="shareWa">Partager sur WhatsApp</button><button type="button" id="shareOther">Autre application</button><button type="button" class="later" id="shareNo">Plus tard</button></div></div>
   <article class="page" id="page">
     <div class="empty"><h2>Votre message apparaîtra ici</h2>
     <ol><li>Choisissez le format, la durée, le public et le modèle.</li><li>Indiquez un thème ou vos textes, ou appuyez sur « Proposer ».</li><li>Décrivez votre inspiration, puis appuyez sur « Générer le message ».</li></ol>
@@ -149,7 +158,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </main>
 <footer class="pad foot">
   <p class="inst" id="inst" hidden><button type="button" id="instBtn" hidden>Installer l'application</button><a id="apkLink" href="https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk" hidden>Télécharger l'application Android</a><span id="iosHint" hidden>Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil »</span></p>
-  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <span style="opacity:.6">version 21</span></p>
+  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <button type="button" class="shareLink" id="shareFoot">Partager l'app</button> · <span style="opacity:.6">version 22</span></p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -418,12 +427,32 @@ Réponds uniquement en JSON : {"theme":"…","textes":"Livre ch.v-v ; Livre ch.v
   finally{$("suggest").textContent="Proposer";$("suggest").disabled=busy}
 };
 
-$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(result.replace(/\[\s*Illustration\s*:\s*([^|\]]+?)\s*\|[^\]]*\]/gi,"[Illustration : $1]"));$("copy").textContent="Copié"}catch(e){$("copy").textContent="Copie impossible"}setTimeout(()=>$("copy").textContent="Copier",1800)};
+// Invitation à partager l'app (sans récompense) : après un téléchargement ou une copie réussis,
+// au plus une fois tous les 14 jours ; plus jamais après un partage. Lien permanent dans le pied de page.
+const SITE="https://arnores.github.io/exhortation-biblique/";
+const SHARE_TXT="Bien-aimé serviteur de Dieu, je vous recommande l'application « Exhortation Biblique en 1 clic ». Elle aide à préparer méditations, exhortations et enseignements bibliques à partir de votre propre inspiration et des textes que vous choisissez : plan clair, versets, application, puis téléchargement en Word ou en PDF. Essai gratuit d'1 mois : "+SITE;
+function shareState(){try{return JSON.parse(localStorage.getItem("ebc-partage")||"{}")}catch(e){return {}}}
+function setShareState(o){try{localStorage.setItem("ebc-partage",JSON.stringify({...shareState(),...o}))}catch(e){}}
+function inviteShare(){
+  const st=shareState();if(st.done)return;
+  if(st.last&&Date.now()-st.last<14*864e5)return;
+  setShareState({last:Date.now()});$("share").hidden=false;
+}
+function shareWa(){setShareState({done:true});$("share").hidden=true;window.open("https://wa.me/?text="+encodeURIComponent(SHARE_TXT),"_blank","noopener")}
+async function shareOther(btn){
+  if(navigator.share){try{await navigator.share({title:"Exhortation Biblique en 1 clic",text:SHARE_TXT});setShareState({done:true});$("share").hidden=true}catch(e){}return}
+  try{await navigator.clipboard.writeText(SHARE_TXT);btn.textContent="Message copié";setShareState({done:true})}catch(e){btn.textContent="Copie impossible"}
+}
+$("shareWa").onclick=shareWa;
+$("shareOther").onclick=e=>shareOther(e.currentTarget);
+$("shareNo").onclick=()=>{$("share").hidden=true};
+$("shareFoot").onclick=()=>navigator.share?shareOther($("shareFoot")):shareWa();
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(result.replace(/\[\s*Illustration\s*:\s*([^|\]]+?)\s*\|[^\]]*\]/gi,"[Illustration : $1]"));$("copy").textContent="Copié";inviteShare()}catch(e){$("copy").textContent="Copie impossible"}setTimeout(()=>$("copy").textContent="Copier",1800)};
 
 function fileBase(){const h=parse(result).find(b=>b.t==="h1");return (h?h.x:"Message").replace(/\*/g,"").replace(/[\\/:*?"<>|]+/g,"").slice(0,80).trim()||"Message"}
 async function offer(name,data,btn){
   const old=btn.textContent;
-  try{await downloads.save({filename:name,data});btn.textContent="Enregistré"}
+  try{await downloads.save({filename:name,data});btn.textContent="Enregistré";inviteShare()}
   catch(e){btn.textContent=e.code==="declined"?old:"Échec"}
   setTimeout(()=>btn.textContent=old,1800);
 }
