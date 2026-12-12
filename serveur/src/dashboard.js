@@ -30,6 +30,9 @@ button,input{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid va
 <div class="sub"><span class="dot"></span><span id="when">Chargement…</span><button id="refresh" style="padding:4px 10px;font-size:13px">Actualiser</button></div>
 <div id="login"><p>Entrez la clé du tableau de bord :</p><input id="key" type="password" autocomplete="current-password"><br><button id="go">Ouvrir</button> <span class="err" id="err"></span></div>
 <div id="out"></div>
+<h2>Changement de téléphone</h2>
+<p class="l">Un compte payé fonctionne sur 2 téléphones au plus. Un téléphone inutilisé pendant 30 jours libère sa place tout seul. Si un abonné a perdu ou changé de téléphone, saisissez son numéro ou son e-mail pour libérer ses téléphones tout de suite.</p>
+<input id="freeC" placeholder="Numéro ou e-mail de l'abonné" style="width:100%;max-width:340px"> <button id="freeB">Libérer</button> <span class="l" id="freeM"></span>
 <p class="note">Mise à jour automatique toutes les 2 minutes. « Actifs » : personnes qui ont ouvert l'app ou préparé un message. « Messages préparés » : demandes envoyées à l'IA depuis l'app. Les numéros sont masqués.</p>
 </main><script>
 const $=id=>document.getElementById(id);
@@ -63,6 +66,9 @@ async function load(){
 $("go").onclick=()=>{key=$("key").value.trim();if(key){localStorage.setItem("ebc-admin",key);$("err").textContent="";load()}};
 $("key").onkeydown=e=>{if(e.key==="Enter")$("go").click()};
 $("refresh").onclick=load;
+$("freeB").onclick=async()=>{const c=$("freeC").value.trim();if(!c||!key)return;$("freeM").textContent="…";
+  try{const r=await fetch(location.pathname,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({cle:key,action:"liberer",contact:c})});const d=await r.json();
+  $("freeM").textContent=d.ok?"Fait : "+d.freed+" téléphone(s) libéré(s) pour "+d.contact+".":d.error==="inconnu"?"Aucun compte avec ce numéro ou cet e-mail.":"Erreur."}catch(e){$("freeM").textContent="Pas de connexion."}};
 setInterval(()=>{if(document.visibilityState==="visible")load()},120000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
 load();
