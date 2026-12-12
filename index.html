@@ -99,7 +99,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .foot .inst{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center}.foot .inst button{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--red);color:var(--onred);font:600 15px "Source Sans 3",sans-serif;cursor:pointer}
 .shareWrap{max-width:1240px;margin:0 auto}.shareWrap:has(.share[hidden]){display:none}
 .share{margin:16px 0 0;border:1px solid var(--gold);border-radius:12px;background:var(--card);padding:12px 14px;display:grid;gap:10px;font-size:15px}
-.share p{margin:0}.share strong{font-family:Literata,Georgia,serif;font-size:17px}
+.share p{margin:0}.share p a{color:var(--red);font-weight:600;overflow-wrap:anywhere}.share strong{font-family:Literata,Georgia,serif;font-size:17px}
 .share .sb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .share .sb button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--green);background:transparent;color:var(--green);font:600 15px "Source Sans 3",sans-serif;cursor:pointer}
 .share .sb button.wa{background:var(--green);color:#fff}
@@ -112,7 +112,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <header class="pad"><h1>Exhortation Biblique en 1 clic</h1><p>Méditations, exhortations et enseignements bibliques, préparés selon votre inspiration.</p></header>
 
 <div class="pad shareWrap">
-  <div class="share" id="share" hidden role="region" aria-label="Partager l'app"><p><strong>Pensez à un ou deux serviteurs de Dieu</strong><br>Un pasteur, un diacre, un orateur, un responsable de jeunes… Partagez-leur l'app aujourd'hui : ils l'essaient gratuitement pendant 1 mois.</p>
+  <div class="share" id="share" hidden role="region" aria-label="Partager l'app"><p><strong>Pensez à un ou deux serviteurs de Dieu</strong><br>Un pasteur, un diacre, un orateur, un responsable de jeunes… Partagez-leur l'app aujourd'hui : ils l'essaient gratuitement pendant 1 mois sur <a href="https://arnores.github.io/exhortation-biblique/">arnores.github.io/exhortation-biblique</a></p>
     <div class="sb"><button type="button" class="wa" id="shareWa">Partager sur WhatsApp</button><button type="button" id="shareOther">Autre application</button><button type="button" class="later" id="shareNo">Plus tard</button></div></div>
 </div>
 <main class="pad">
