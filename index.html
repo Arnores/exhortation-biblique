@@ -149,7 +149,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </main>
 <footer class="pad foot">
   <p class="inst" id="inst" hidden><button type="button" id="instBtn" hidden>Installer l'application</button><a id="apkLink" href="https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk" hidden>Télécharger l'application Android</a><span id="iosHint" hidden>Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil »</span></p>
-  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <span style="opacity:.6">version 18</span></p>
+  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <span style="opacity:.6">version 21</span></p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -165,10 +165,12 @@ const pagesOf=w=>{const p=w/450;return p<=1.15?"1 page":"environ "+String(Math.r
 const PUBLICS=["Église entière","Adultes","Femmes","Hommes","Jeunes (18-30 ans)","Jeunes filles","Jeunes garçons","Adolescents (12-17 ans)","Enfants (4-11 ans)","Culte en famille","Cérémonie funèbre","Présentation d'enfant","Cérémonie de Mariage","Baptême d'eau"];
 const MODELS=["1 – Classique","2 – Anecdote","3 – Bénin pentecôtiste","4 – Pédagogique (style du Rév. Pierre Arayé)","5 – Le réveil (inspiré de Marcello Tunasi)","6 – Les principes (inspiré du Dr Mamadou Karambiri)","7 – Le prince des prédicateurs (inspiré de Spurgeon)","8 – L'appel (inspiré de Billy Graham)","9 – Le texte expliqué (inspiré de John Stott)","10 – Le souffle (inspiré de Martin Luther King)"];
 const VERSIONS={"Louis Segond 1910":"free","Darby":"free","Martin":"free","Semeur":"prot","Français courant":"prot","Segond 21":"prot","Nouvelle Bible Segond":"prot","Fon":"nat","Gun":"nat"};
+// Versions retirées du sélecteur tant qu'elles ne fonctionnent pas. Pour les remettre : vider cette liste.
+const VERSIONS_MASQUEES=["Fon","Gun"];
 const S={fmt:"exh",dur:30};
 try{Object.assign(S,JSON.parse(localStorage.getItem("ebc-set")||"{}"))}catch(e){}
 const opt=(sel,list)=>{sel.innerHTML=list.map(k=>`<option>${k}</option>`).join("")};
-opt($("pub"),PUBLICS);opt($("mod"),MODELS);opt($("ver"),Object.keys(VERSIONS));
+opt($("pub"),PUBLICS);opt($("mod"),MODELS);opt($("ver"),Object.keys(VERSIONS).filter(k=>!VERSIONS_MASQUEES.includes(k)));
 ["pub","mod","ver"].forEach(k=>{if(S[k]&&[...$(k).options].some(o=>o.value===S[k]))$(k).value=S[k]});
 function renderSeg(){
   $("fmt").innerHTML=Object.entries(FORMATS).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${S.fmt===k}">${v.l}</button>`).join("");
