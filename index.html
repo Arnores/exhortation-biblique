@@ -161,7 +161,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </main>
 <footer class="pad foot">
   <p class="inst" id="inst" hidden><button type="button" id="instBtn" hidden>Installer l'application</button><a id="apkLink" href="https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk" hidden>Télécharger l'application Android</a><span id="iosHint" hidden>Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil »</span></p>
-  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <button type="button" class="shareLink" id="shareFoot">Partager l'app</button> · <span style="opacity:.6">version 22</span></p>
+  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <button type="button" class="shareLink" id="shareFoot">Partager l'app</button> · <span style="opacity:.6">version 23</span></p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -431,12 +431,13 @@ Réponds uniquement en JSON : {"theme":"…","textes":"Livre ch.v-v ; Livre ch.v
 };
 
 // Invitation à partager l'app (sans récompense) : à chaque ouverture de l'app, pour les inscrits.
-// « Plus tard » ou un partage la masquent jusqu'à la prochaine ouverture. Lien permanent « Partager l'app » dans le pied de page.
+// Elle disparaît d'elle-même après 1 minute ; « Plus tard » ou un partage la masquent aussi, jusqu'à la prochaine ouverture. Lien permanent « Partager l'app » dans le pied de page.
 const SITE="https://arnores.github.io/exhortation-biblique/";
 const SHARE_TXT="Bien-aimé serviteur de Dieu, je vous recommande l'application « Exhortation Biblique en 1 clic ». Elle aide à préparer méditations, exhortations et enseignements bibliques à partir de votre propre inspiration et des textes que vous choisissez : plan clair, versets, application, puis téléchargement en Word ou en PDF. Essai gratuit d'1 mois : "+SITE;
 let shareDone=false;
 function shareSeen(){shareDone=true}
-function inviteShare(){if(A&&A.token&&!shareDone)$("share").hidden=false}
+let shareTimer=0;
+function inviteShare(){if(!(A&&A.token)||shareDone||!$("share").hidden)return;$("share").hidden=false;clearTimeout(shareTimer);shareTimer=setTimeout(()=>{$("share").hidden=true;shareSeen()},60000)}
 function shareWa(){shareSeen();$("share").hidden=true;window.open("https://wa.me/?text="+encodeURIComponent(SHARE_TXT),"_blank","noopener")}
 async function shareOther(btn){
   if(navigator.share){try{await navigator.share({title:"Exhortation Biblique en 1 clic",text:SHARE_TXT});shareSeen();$("share").hidden=true}catch(e){}return}
