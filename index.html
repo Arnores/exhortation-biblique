@@ -112,7 +112,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <header class="pad"><h1>Exhortation Biblique en 1 clic</h1><p>Méditations, exhortations et enseignements bibliques, préparés selon votre inspiration.</p></header>
 
 <div class="pad shareWrap">
-  <div class="share" id="share" hidden role="region" aria-label="Partager l'app"><p><strong>Cette app vous est utile ?</strong><br>Pensez aux serviteurs de Dieu autour de vous : pasteurs, diacres, orateurs, responsables de jeunes. Faites-leur connaître l'app : ils l'essaient gratuitement pendant 1 mois.</p>
+  <div class="share" id="share" hidden role="region" aria-label="Partager l'app"><p><strong>Pensez à un ou deux serviteurs de Dieu</strong><br>Un pasteur, un diacre, un orateur, un responsable de jeunes… Partagez-leur l'app aujourd'hui : ils l'essaient gratuitement pendant 1 mois.</p>
     <div class="sb"><button type="button" class="wa" id="shareWa">Partager sur WhatsApp</button><button type="button" id="shareOther">Autre application</button><button type="button" class="later" id="shareNo">Plus tard</button></div></div>
 </div>
 <main class="pad">
@@ -430,19 +430,13 @@ Réponds uniquement en JSON : {"theme":"…","textes":"Livre ch.v-v ; Livre ch.v
   finally{$("suggest").textContent="Proposer";$("suggest").disabled=busy}
 };
 
-// Invitation à partager l'app (sans récompense) : une fois par jour, à partir de 7 h (heure du téléphone),
-// à l'ouverture de l'app (ou plus tard si elle reste ouverte, ou après un téléchargement). Elle revient le lendemain.
-// Lien permanent « Partager l'app » dans le pied de page.
+// Invitation à partager l'app (sans récompense) : à chaque ouverture de l'app, pour les inscrits.
+// « Plus tard » ou un partage la masquent jusqu'à la prochaine ouverture. Lien permanent « Partager l'app » dans le pied de page.
 const SITE="https://arnores.github.io/exhortation-biblique/";
 const SHARE_TXT="Bien-aimé serviteur de Dieu, je vous recommande l'application « Exhortation Biblique en 1 clic ». Elle aide à préparer méditations, exhortations et enseignements bibliques à partir de votre propre inspiration et des textes que vous choisissez : plan clair, versets, application, puis téléchargement en Word ou en PDF. Essai gratuit d'1 mois : "+SITE;
-const SHARE_HOUR=7;
-const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
-function shareSeen(){try{localStorage.setItem("ebc-partage",today())}catch(e){}}
-function inviteShare(){
-  let last="";try{last=localStorage.getItem("ebc-partage")||""}catch(e){}
-  if(!(A&&A.token)||last===today()||new Date().getHours()<SHARE_HOUR||!$("share").hidden)return;
-  shareSeen();$("share").hidden=false;
-}
+let shareDone=false;
+function shareSeen(){shareDone=true}
+function inviteShare(){if(A&&A.token&&!shareDone)$("share").hidden=false}
 function shareWa(){shareSeen();$("share").hidden=true;window.open("https://wa.me/?text="+encodeURIComponent(SHARE_TXT),"_blank","noopener")}
 async function shareOther(btn){
   if(navigator.share){try{await navigator.share({title:"Exhortation Biblique en 1 clic",text:SHARE_TXT});shareSeen();$("share").hidden=true}catch(e){}return}
@@ -451,7 +445,7 @@ async function shareOther(btn){
 $("shareWa").onclick=shareWa;
 $("shareOther").onclick=e=>shareOther(e.currentTarget);
 $("shareNo").onclick=()=>{shareSeen();$("share").hidden=true};
-inviteShare();setInterval(inviteShare,10*60000);
+inviteShare();
 $("shareFoot").onclick=()=>navigator.share?shareOther($("shareFoot")):shareWa();
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(result.replace(/\[\s*Illustration\s*:\s*([^|\]]+?)\s*\|[^\]]*\]/gi,"[Illustration : $1]"));$("copy").textContent="Copié";inviteShare()}catch(e){$("copy").textContent="Copie impossible"}setTimeout(()=>$("copy").textContent="Copier",1800)};
 
