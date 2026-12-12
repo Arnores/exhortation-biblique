@@ -12,7 +12,7 @@ globalThis.fetch=async(url,o={})=>{calls.push([o.method,url]);const m=url.match(
   if(m[2]){if(k==="USED-2")return J(400,{message:"Activation limit reached"});L.status="active";L.is_active=true;L.expires_at=new Date(Date.now()+30*864e5).toISOString();return J(200,{message:"License activated successfully",data:L})}
   return J(200,{data:L})};
 const O="https://arnores.github.io";
-const call=async(path,body,token,origin=O)=>{const r=await worker.fetch(new Request("https://x.workers.dev"+path,{method:"POST",headers:{origin,"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body:JSON.stringify(body)}),env);return [r.status,await r.json()]};
+const call=async(path,body,token,origin=O)=>{const r=await worker.fetch(new Request("https://x.workers.dev"+path,{method:"POST",headers:{origin,"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body:JSON.stringify(body&&!("device" in body)?{...body,device:"devT"}:body)}),env);return [r.status,await r.json()]};
 const form={fmt:"exh",dur:30,pub:"Adultes",mod:"1 – Classique",ver:"Darby",theme:"",texts:"",insp:"La foi qui tient bon dans l'épreuve",oral:false};
 
 assert.equal(normContact("01 96 02 25 42"),"2290196022542");
@@ -87,4 +87,29 @@ lic["GOOD-1"].status="revoked";const v=JSON.parse(store.get("u:2290196022542"));
  const put=env.USERS.put;env.USERS.put=async(k,...r)=>{if(k.startsWith("s:"))throw new Error("quota");return put(k,...r)};
  const [sp]=await call("/prompt",form,(await call("/start",{contact:"kid@mail.com"}))[1].token);assert.equal(sp,200);env.USERS.put=put;
  assert.equal(mask("2290196022542"),"+229 •• •• 42");assert.equal(mask("jean@gmail.com"),"je•••@gmail.com");}
+// téléphones d'un compte payé : 2 au plus, libérables depuis le tableau de bord
+{lic["DEV-6"]={status:"active",is_active:true,activated_at:new Date().toISOString(),expires_at:new Date(Date.now()+30*864e5).toISOString()};
+ const t=(await call("/start",{contact:"abonne@mail.com",device:"p1"}))[1].token;
+ assert.equal((await call("/activate",{code:"DEV-6"},t))[0],200);
+ assert.equal((await call("/prompt",{...form,device:"p1"},t))[0],200);
+ assert.equal((await call("/prompt",{...form,device:"p2"},t))[0],200);
+ assert.equal((await call("/prompt",{...form,device:"p1"},t))[0],200);
+ let [s3,b3]=await call("/prompt",{...form,device:"p3"},t);assert.equal(s3,403);assert.equal(b3.error,"devices");assert.equal(b3.max,2);
+ assert.equal((await call("/image",{desc:"Noah and the ark",device:"p3"},t))[1].error,"devices");
+ [s3,b3]=await call("/prompt",{...form,device:""},t);assert.equal(s3,200);
+ // un téléphone inutilisé depuis 30 jours libère sa place
+ const a=JSON.parse(store.get("u:abonne@mail.com"));a.devs.p2-=31*864e5;store.set("u:abonne@mail.com",JSON.stringify(a));
+ assert.equal((await call("/prompt",{...form,device:"p3"},t))[0],200);
+ assert.equal((await call("/prompt",{...form,device:"p2"},t))[1].error,"devices");
+ // pas d'écriture à chaque demande
+ const before=store.get("u:abonne@mail.com");await call("/prompt",{...form,device:"p3"},t);assert.equal(store.get("u:abonne@mail.com"),before);
+ // les comptes en essai ne sont pas limités
+ const te=(await call("/start",{contact:"essai@mail.com",device:"e1"}))[1].token;
+ for(const d of ["e1","e2","e3"])assert.equal((await call("/prompt",{...form,device:d},te))[0],200);
+ // libération depuis le tableau de bord
+ const lib=async(cle,contact)=>{const r=await worker.fetch(new Request("https://x.workers.dev/tableau-de-bord",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({cle,action:"liberer",contact})}),env);return [r.status,await r.json()]};
+ assert.equal((await lib("mauvaise","abonne@mail.com"))[0],403);
+ let [sl,bl]=await lib("cle-de-test","Abonne@mail.com");assert.equal(sl,200);assert.equal(bl.ok,true);assert.equal(bl.freed,2);
+ assert.equal((await lib("cle-de-test","personne@mail.com"))[1].error,"inconnu");
+ assert.equal((await call("/prompt",{...form,device:"p9"},t))[0],200);}
 console.log("OK: tous les tests passent");

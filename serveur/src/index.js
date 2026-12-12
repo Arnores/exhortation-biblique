@@ -12,6 +12,7 @@
 //   PLAN_DAYS        facultatif, durée par produit Chariow si la licence n'a pas de date d'expiration
 //   AI               Workers AI (illustrations des messages pour enfants, modèle FLUX.1 schnell)
 //   IMAGES_PER_DAY   facultatif, nombre d'illustrations par personne et par jour (30 par défaut)
+//   MAX_DEVICES      facultatif, nombre de téléphones par compte payé (2 par défaut)
 //   ADMIN_KEY_HASH   empreinte SHA-256 de la clé du tableau de bord (la clé elle-même n'est pas dans le code)
 //
 // Tableau de bord privé : ouvrir /tableau-de-bord sur l'adresse du serveur, avec la clé.
@@ -57,6 +58,11 @@ export default {
       if (!contact) return reply({error: "login"}, 401);
       if (path === "/status") { await track(contact, "seen"); return reply(await status(env, contact)); }
       if (path === "/activate") return reply(...(await activate(env, contact, body)));
+      // Un compte payé ne sert que sur un nombre limité de téléphones (contre le partage du numéro).
+      if (path === "/prompt" || path === "/image") {
+        const refused = await deviceGate(env, contact, body.device);
+        if (refused) return reply(refused, 403);
+      }
       if (path === "/prompt") {
         const r = await prompt(env, contact, body);
         if (r[1] === 200) await track(contact, "prompt");
@@ -143,6 +149,45 @@ async function status(env, contact) {
   const u = await getUser(env, contact);
   if (!u) return {error: "login"};
   return {contact, ...access(env, await recheck(env, contact, u))};
+}
+
+// ---------- Téléphones d'un compte payé ----------
+
+const DEVICE_IDLE = 30 * DAY; // un téléphone inutilisé pendant 30 jours libère sa place
+const DEVICE_TOUCH = DAY;     // date d'utilisation réécrite au plus une fois par jour (limite d'écritures Cloudflare)
+
+// Renvoie null si le téléphone peut servir, sinon la réponse d'erreur.
+// Seuls les comptes payés sont limités : l'essai est déjà lié au téléphone qui l'a démarré.
+export async function deviceGate(env, contact, rawDevice, now = Date.now()) {
+  const u = await getUser(env, contact);
+  if (!u || access(env, u, now).state !== "paid") return null;
+  const max = +env.MAX_DEVICES || 2;
+  const device = typeof rawDevice === "string" ? rawDevice.slice(0, 80) : "";
+  // Ancienne version de l'app (sans identifiant de téléphone) : laissée passer pendant la transition.
+  if (!device) return null;
+  const devs = {};
+  for (const [id, t] of Object.entries(u.devs || {})) if (now - t < DEVICE_IDLE) devs[id] = t;
+  const pruned = Object.keys(devs).length !== Object.keys(u.devs || {}).length;
+  if (devs[device] && now - devs[device] < DEVICE_TOUCH && !pruned) return null;
+  if (!devs[device] && Object.keys(devs).length >= max) {
+    const free = new Date(Math.min(...Object.values(devs)) + DEVICE_IDLE).toISOString();
+    return {error: "devices", max, free};
+  }
+  devs[device] = now;
+  u.devs = devs;
+  await putUser(env, contact, u);
+  return null;
+}
+
+// Tableau de bord : libère tous les téléphones d'un compte (téléphone perdu ou changé).
+async function freeDevices(env, raw) {
+  const contact = normContact(raw);
+  const u = contact && (await getUser(env, contact));
+  if (!u) return {error: "inconnu"};
+  const n = Object.keys(u.devs || {}).length;
+  delete u.devs;
+  await putUser(env, contact, u);
+  return {ok: true, contact: mask(contact), freed: n};
 }
 
 // ---------- Codes Chariow ----------
@@ -322,6 +367,7 @@ async function dashboard(req, env) {
   try { body = await req.json(); } catch (e) {}
   const expected = String(env.ADMIN_KEY_HASH || "").toLowerCase();
   if (!expected || (await sha256hex(String(body.cle || ""))) !== expected) return json({error: "cle"}, 403);
+  if (body.action === "liberer") return json(await freeDevices(env, body.contact));
   try { return json(await stats(env)); }
   catch (e) { console.error(e && e.stack || e); return json({error: "server"}, 500); }
 }
