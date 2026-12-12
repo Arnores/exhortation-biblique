@@ -149,7 +149,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </main>
 <footer class="pad foot">
   <p class="inst" id="inst" hidden><button type="button" id="instBtn" hidden>Installer l'application</button><a id="apkLink" href="https://github.com/Arnores/exhortation-biblique/releases/latest/download/exhortation-biblique.apk" hidden>Télécharger l'application Android</a><span id="iosHint" hidden>Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil »</span></p>
-  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <span style="opacity:.6">version 18</span></p>
+  <p>Concepteur @Diacre Arnaud DAVO · Tél : <a href="tel:0196022542">0196022542</a> · <span style="opacity:.6">version 20</span></p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -321,26 +321,36 @@ function meta(){return `${FORMATS[S.fmt].l} · ${S.dur===60?"1 h":S.dur+" min"} 
 function render(md){
   $("page").innerHTML=parse(md).map((b,i)=>b.t==="img"?figHtml(b):b.t==="li"?`<ul>${b.items.map(x=>`<li>${inl(x)}</li>`).join("")}</ul>`:b.t==="q"?`<blockquote>${inl(b.x)}</blockquote>`:b.t==="p"?`<p>${inl(b.x)}</p>`:`<${b.t}>${inl(b.x)}</${b.t}>`+(b.t==="h1"?`<div class="meta">${esc(meta())}</div>`:"")).join("");
 }
-const FAILMSG={image_limit:"Limite d'illustrations du jour atteinte. Réessayez demain, ou dessinez cette scène.",network:"Connexion au serveur d'images impossible. Vérifiez Internet puis touchez ici pour réessayer.",login:"Reconnectez-vous en haut de page, puis touchez ici pour réessayer.",payment_required:"Accès terminé : voir en haut de page.",image_unavailable:"Le service d'images n'a pas répondu. Touchez ici pour réessayer.",x:"Illustration non générée. Touchez ici pour réessayer, ou dessinez cette scène."};
+const FAILMSG={image_limit:"Limite d'illustrations du jour atteinte. Réessayez demain, ou dessinez cette scène.",network:"Connexion au serveur d'images impossible. Vérifiez Internet puis touchez ici pour réessayer.",login:"Reconnectez-vous en haut de page, puis touchez ici pour réessayer.",payment_required:"Accès terminé : voir en haut de page.",image_unavailable:"Le service d'images n'a pas répondu. Touchez ici pour réessayer.",image_quota:"Le service d'images a atteint sa limite du jour pour tous les utilisateurs. Réessayez après 1 h du matin (heure du Bénin), ou dessinez cette scène.",timeout:"Le dessin a pris trop de temps. Touchez ici pour réessayer.",x:"Illustration non générée. Touchez ici pour réessayer, ou dessinez cette scène."};
 /* Illustrations (messages pour enfants) : générées par le serveur à partir des lignes [Illustration : … | …]. */
 const IMG={};let imgRun=0;
 function figHtml(b){const v=IMG[b.en];
   const inner=v&&v.startsWith("data:")?`<img src="${v}" alt="${esc(b.x)}">`:`<div class="ph">${v&&v.startsWith("fail")?esc(FAILMSG[v.slice(5)]||FAILMSG.x):v==="wait"?"Dessin en cours…":"Illustration à venir"}</div>`;
   return `<figure>${inner}<figcaption>${inl(b.x)}</figcaption></figure>`}
+/* Une illustration : jusqu'à 3 essais, avec une pause croissante, si le service ne répond pas ou se trompe. */
+const IMG_TRIES=3,IMG_RETRY=["network","server","image_unavailable","timeout"],IMG_STOP=["image_limit","image_quota","payment_required","login"];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function drawOne(desc,onRetry){
+  for(let k=1;;k++){
+    try{const j=await Promise.race([srv("/image",{desc}),wait(90000).then(()=>{throw Object.assign(new Error(""),{code:"timeout"})})]);
+      if(j&&j.image)return j.image;throw Object.assign(new Error(""),{code:"image_unavailable"})}
+    catch(e){if(k>=IMG_TRIES||!IMG_RETRY.includes(e.code))throw e;onRetry(k+1);await wait(k===1?3000:8000)}
+  }
+}
 async function genImages(){
   const run=++imgRun,todo=parse(result).filter(b=>b.t==="img"&&!(IMG[b.en]||"").startsWith("data:"));
   if(!todo.length)return;
-  const base=$("st").textContent.replace(/ · (illustrations? |\d+\/?\d* illustration|limite d'illustrations).*$/,"");let n=0,stop="";
+  const base=$("st").textContent.replace(/ · (illustrations? |\d+\/?\d* illustration|limite d'illustrations|service d'images).*$/,"");let n=0,stop="";
   for(const b of todo){
     if(run!==imgRun)return;
     if(stop){IMG[b.en]="fail:"+stop;continue}
     IMG[b.en]="wait";render(result);$("st").textContent=`${base} · illustrations ${n+1}/${todo.length}…`;
-    try{const j=await srv("/image",{desc:b.en});IMG[b.en]=j.image;n++}
-    catch(e){console.warn("illustration",e.code);IMG[b.en]="fail:"+(e.code||"x");if(["image_limit","image_unavailable","payment_required","login"].includes(e.code))stop=e.code}
+    try{IMG[b.en]=await drawOne(b.en,k=>{if(run===imgRun)$("st").textContent=`${base} · illustrations ${n+1}/${todo.length} : nouvel essai (${k}/${IMG_TRIES})…`});n++}
+    catch(e){console.warn("illustration",e.code);IMG[b.en]="fail:"+(e.code||"x");if(IMG_STOP.includes(e.code))stop=e.code}
   }
   if(run!==imgRun)return;
   render(result);
-  $("st").textContent=base+(n===todo.length?` · ${n} illustration${n>1?"s":""}`:stop==="image_limit"?" · limite d'illustrations du jour atteinte":` · ${n}/${todo.length} illustrations : touchez un cadre vide pour réessayer`);
+  $("st").textContent=base+(n===todo.length?` · ${n} illustration${n>1?"s":""}`:stop==="image_limit"?" · limite d'illustrations du jour atteinte":stop==="image_quota"?" · service d'images saturé pour aujourd'hui":` · ${n}/${todo.length} illustrations : touchez un cadre vide pour réessayer`);
 }
 $("page").addEventListener("click",e=>{if(!busy&&e.target.closest(".page figure .ph"))genImages()});
 const words=s=>(s.match(/\S+/g)||[]).length;

@@ -64,6 +64,22 @@ lic["GOOD-1"].status="revoked";const v=JSON.parse(store.get("u:2290196022542"));
  r=await call("/image",{desc:"David and Goliath"},t);assert.equal(r[0],200);
  r=await call("/image",{desc:"Zacchaeus in the tree"},t);assert.equal(r[0],429);assert.equal(r[1].error,"image_limit");
  r=await call("/image",{desc:"Noah"},tok2);assert.equal(r[0],402);
+ // scène déjà dessinée : resservie depuis le cache, même quota atteint, sans appeler le modèle
+ seen.length=0;r=await call("/image",{desc:"Noah  and the ark"},t);assert.equal(r[0],200);assert.equal(r[1].cached,true);assert.equal(seen.length,0);
+ env.IMAGES_PER_DAY="100";
+ // échec passager : nouvel essai automatique
+ let n=0;env.AI={run:async(m,i)=>{if(++n===1)throw new Error("3040: capacity temporarily exceeded");return {image:"RUZH"}}};
+ r=await call("/image",{desc:"Jonah and the big fish"},t);assert.equal(r[0],200);assert.equal(r[1].image,"data:image/jpeg;base64,RUZH");assert.equal(n,2);
+ // FLUX en panne : modèle de secours (octets PNG)
+ const models=[];const png=new Uint8Array(200);png[0]=0x89;png[1]=0x50;
+ env.AI={run:async(m,i)=>{models.push(m);if(m.includes("flux"))throw new Error("5000: internal error");return new ReadableStream({start(c){c.enqueue(png);c.close()}})}};
+ r=await call("/image",{desc:"Daniel in the lions den"},t);assert.equal(r[0],200);assert.match(r[1].image,/^data:image\/png;base64,/);assert.equal(models.length,3);
+ // quota gratuit épuisé : pas d'insistance, erreur dédiée
+ models.length=0;env.AI={run:async(m,i)=>{models.push(m);throw new Error("4006: you have used up your daily free allocation of 10,000 neurons")}};
+ r=await call("/image",{desc:"Moses parting the sea"},t);assert.equal(r[0],503);assert.equal(r[1].error,"image_quota");assert.equal(models.length,1);
+ // tout échoue : image_unavailable avec le détail du premier échec
+ env.AI={run:async()=>{throw new Error("5000: internal error")}};
+ r=await call("/image",{desc:"Esther before the king"},t);assert.equal(r[0],503);assert.equal(r[1].error,"image_unavailable");assert.match(r[1].detail,/internal error/);
  delete env.AI;
  const [sf,bf]=await call("/prompt",{...form,pub:"Culte en famille"},t);assert.equal(sf,200);assert.match(bf.prompt,/valeurs familiales africaines/);}
 // tableau de bord
@@ -78,7 +94,7 @@ lic["GOOD-1"].status="revoked";const v=JSON.parse(store.get("u:2290196022542"));
  const users=[...store.keys()].filter(k=>k.startsWith("u:")&&!k.includes("verification")).length;
  assert.equal(bd.count.total,users);assert.equal(bd.count.trial+bd.count.paid+bd.count.expired,users);
  assert.ok(meta.get("u:22990000001"),"résumé ajouté");
- const t=bd.days[13];assert.ok(t.prompts>=5,String(t.prompts));assert.equal(t.images,2);assert.ok(t.active>=2);assert.ok(bd.activeLastHour>=2);
+ const t=bd.days[13];assert.ok(t.prompts>=5,String(t.prompts));assert.equal(t.images,5);assert.ok(t.active>=2);assert.ok(bd.activeLastHour>=2);
  assert.equal(bd.signupsToday,users);assert.equal(bd.latest.length,Math.min(10,users));
  assert.ok(!JSON.stringify(bd).includes("0196022542"),"pas de numéro en clair");
  // une simple visite ne réécrit pas la fiche du jour plus d'une fois par demi-heure
